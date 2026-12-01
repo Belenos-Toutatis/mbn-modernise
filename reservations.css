@@ -246,14 +246,15 @@ html.mbn-moderne main.mbn-planning-resa .bloc_evenement .personne {
   white-space: nowrap;
 }
 
-/* Vos réservations : en bleu, pour les distinguer de celles des collègues */
-html.mbn-moderne main.mbn-planning-resa .bloc_evenement.mbn-mienne,
-html.mbn-moderne main.mbn-planning-resa .bloc_evenement.mbn-mienne > div {
-  background: #1d5fd1 !important;
-  color: #fff !important;
-}
+/* Vos réservations : la couleur d'origine est gardée (elle distingue les
+   ressources), mais plus intense, et le bloc est cerné d'un liseré sombre.
+   Un contour plutôt qu'une bordure : il passe par-dessus le contenu et ne
+   déborde pas sur les réservations voisines. */
 html.mbn-moderne main.mbn-planning-resa .bloc_evenement.mbn-mienne {
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #1d5fd1;
+  padding: 4px !important;
+  outline: 3px solid #1f2933;
+  outline-offset: -3px;
+  filter: saturate(1.6) brightness(.86);
 }
 
 /* Week-end masqué (les deux tableaux superposés de MBN à la fois) */
@@ -277,8 +278,9 @@ html.mbn-moderne main.mbn-sans-weekend table.evenements tr > td:nth-child(n+7) {
   width: 11px;
   height: 11px;
   margin-right: 5px;
+  border: 3px solid #1f2933;
   border-radius: 3px;
-  background: #1d5fd1;
+  box-sizing: border-box;
   vertical-align: -1px;
 }
 .mbn-planning-legende {

@@ -1,7 +1,7 @@
 // MBN modernisé — planning hebdomadaire d'une ressource réservable.
 //  - repère la page (pour reservations.css) : un clic n'importe où dans une
 //    case libre ouvre la réservation, plus seulement le petit « + » ;
-//  - colore vos propres réservations et donne à chacune une infobulle complète ;
+//  - cerne vos propres réservations d'un liseré et donne à chacune une infobulle complète ;
 //  - masque le week-end quand il est vide (bouton pour le réafficher).
 
 (() => {
