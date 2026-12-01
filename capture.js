@@ -65,7 +65,10 @@ globalThis.__mbnCapture = function () {
     }
     // Médias : nom de chaque attribut et forme de sa valeur (hébergement et
     // extension d'une adresse, sinon longueur), sans jamais la valeur elle-même.
-    if (/^(IMG|VIDEO|AUDIO|SOURCE)$/.test(el.tagName)) {
+    // Un lecteur vidéo peut aussi être un cadre, un objet ou un simple bloc
+    // reconnu à sa classe : on les décrit de la même façon.
+    if (/^(IMG|VIDEO|AUDIO|SOURCE|IFRAME|EMBED|OBJECT)$/.test(el.tagName) ||
+        /video|audio|player|media/i.test(el.getAttribute('class') || '')) {
       const formes = [];
       for (const a of el.attributes) {
         if (/^(class|style|id|alt|title)$/.test(a.name)) continue;
@@ -77,7 +80,17 @@ globalThis.__mbnCapture = function () {
             const u = new URL(a.value.trim(), location.href);
             const ext = /\.([a-z0-9]{2,5})$/i.exec(u.pathname);
             forme = (u.origin === location.origin ? 'même-site' : u.hostname.endsWith('.monbureaunumerique.fr') ? 'autre-mbn' : 'externe') +
-              `/${u.pathname.split('/').filter(Boolean).length}` + (ext ? '.' + ext[1].toLowerCase() : '') + (u.search ? '?' : '');
+              `/${u.pathname.split('/').filter(Boolean).length}` + (ext ? '.' + ext[1].toLowerCase() : '');
+            // Une page de service de MBN (« ….do ») : son nom dit ce qu'elle sert.
+            const service = /\/([A-Za-z_]{2,40})\.do$/.exec(u.pathname);
+            if (service) forme += `(${service[1]})`;
+            // Paramètres : leur nom, et leur valeur seulement pour les mots-clés
+            // de MBN (PROC, ACTION, TYPE…) écrits en majuscules ; sinon sa forme.
+            const parametres = [...u.searchParams].slice(0, 8).map(([cle, valeur]) => {
+              const visible = /^(PROC|ACTION|TYPE|MODE|FORMAT)$/i.test(cle) && /^[A-Z_]{2,30}$/.test(valeur);
+              return `${masquer(cle).slice(0, 24)}=${visible ? valeur : /^\d+$/.test(valeur) ? '#' : `txt:${valeur.length}`}`;
+            });
+            if (parametres.length) forme += '?' + parametres.join('&');
           } catch { /* pas une adresse */ }
         }
         formes.push(`${masquer(a.name).slice(0, 30)}=${forme}`);

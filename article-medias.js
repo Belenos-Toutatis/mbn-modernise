@@ -5,6 +5,9 @@
 // illustration et ses pièces jointes, et signale ceux qu'il vaut mieux réduire
 // avant de publier (fichier trop lourd, image bien plus large que nécessaire).
 //
+// Une vidéo n'est montrée dans l'éditeur que par une image d'aperçu : son
+// fichier est cherché dans l'article tel qu'il est enregistré, relu pour cela.
+//
 // Rien n'est modifié dans l'article. Le poids d'une image déjà affichée est lu
 // dans les mesures du navigateur ; sinon l'extension demande à MBN l'en-tête
 // du fichier (jamais son contenu), uniquement sur ce clic et uniquement pour
@@ -56,11 +59,25 @@
     return n.length > 38 ? n.slice(0, 24) + '…' + n.slice(-12) : n;
   };
 
+  // Nom du fichier tel que MBN l'annonce en le servant, s'il le donne.
+  const nomAnnonce = (entete) => {
+    const etendu = /filename\*\s*=\s*[\w-]*''([^;]+)/i.exec(entete || '');
+    const simple = /filename\s*=\s*"?([^";]+)"?/i.exec(entete || '');
+    let nom = etendu ? etendu[1] : simple ? simple[1] : '';
+    try { nom = decodeURIComponent(nom); } catch { /* nom tel quel */ }
+    nom = nom.trim();
+    return nom.length > 38 ? nom.slice(0, 24) + '…' + nom.slice(-12) : nom;
+  };
+
   // ---- Mesure d'un fichier ----
   // Demande à MBN l'en-tête du fichier ; si le serveur ne donne pas la taille
   // ainsi, demande son premier octet seulement, dont la réponse porte le total.
   const interroger = async (url) => {
-    const lire = (r, total) => ({ poids: total, type: (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() });
+    const lire = (r, total) => ({
+      poids: total,
+      type: (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(),
+      nom: nomAnnonce(r.headers.get('content-disposition')),
+    });
     try {
       const tete = await fetch(url, { method: 'HEAD', credentials: 'include' });
       const longueur = Number(tete.headers.get('content-length'));
@@ -101,14 +118,16 @@
     const trouvees = new Map();
     const ajouter = (valeur) => {
       for (const morceau of String(valeur).split(/[\s,]+/)) {
-        if (!/[/.]/.test(morceau) || morceau.length < 5) continue;
+        // Une adresse commence comme telle, ou porte une extension ou des
+        // paramètres : « video/mp4 » ou « 16/9 » n'en sont pas.
+        if (morceau.length < 5 || !/^(https?:|\/|\.\.?\/)|\.[a-z0-9]{2,5}(\?|#|$)|\?/i.test(morceau)) continue;
         const u = adresse(morceau);
         if (u && /^https?:$/.test(u.protocol)) trouvees.set(u.href, u);
       }
     };
-    for (const noeud of [el, ...el.querySelectorAll('source, track, param, a[href]')]) {
+    for (const noeud of [el, ...el.querySelectorAll('*')]) {
       for (const attribut of noeud.attributes) {
-        if (/^(class|style|id|alt|title|role|width|height|contenteditable|draggable|tabindex)$|^aria-/.test(attribut.name)) continue;
+        if (/^(class|style|id|alt|title|role|type|width|height|contenteditable|draggable|tabindex)$|^aria-/.test(attribut.name)) continue;
         ajouter(attribut.value);
       }
     }
@@ -166,6 +185,95 @@
     return medias;
   };
 
+  // ---- Vidéos : version enregistrée de l'article ----
+  // Dans l'éditeur, MBN montre une vidéo par une simple image d'aperçu
+  // (« lectureImageToolbox »), sans l'adresse du fichier. Celle-ci n'apparaît
+  // que dans le code de l'article affiché (« <source> » du lecteur, que MBN
+  // retire ensuite de la page) : on relit donc cet article pour y trouver ses
+  // lecteurs. Il reflète le dernier enregistrement, pas les modifications en cours.
+  const LECTEURS = 'video, audio, iframe, embed, object, .k_video, .k_audio, [class*="video" i], [class*="player" i]';
+  // ---- Détails techniques ----
+  // Quand une vidéo reste introuvable, le volet décrit ce qu'il a vu, sous la
+  // même forme anonyme que la capture : nom des balises, des classes et des
+  // attributs, hébergement et extension des adresses, jamais leur valeur.
+  let journal = [];
+  const formeDe = (valeur) => {
+    const v = String(valeur).trim();
+    if (/^data:/i.test(v)) return 'data:';
+    if (/^blob:/i.test(v)) return 'blob:';
+    if (/[/.]/.test(v) && !/\s/.test(v)) {
+      try {
+        const u = new URL(v, location.href);
+        const ext = /\.([a-z0-9]{2,5})$/i.exec(u.pathname);
+        const service = /\/([A-Za-z_]{2,40})\.do$/.exec(u.pathname);
+        let forme = (u.origin === location.origin ? 'même-site' : u.hostname.endsWith(SUFFIXE_MBN) ? 'autre-mbn' : 'externe') +
+          `/${u.pathname.split('/').filter(Boolean).length}` + (ext ? '.' + ext[1].toLowerCase() : '') + (service ? `(${service[1]})` : '');
+        const parametres = [...u.searchParams].slice(0, 8).map(([cle, val]) =>
+          `${cle.replace(/\d{3,}/g, '#').slice(0, 24)}=${/^\d+$/.test(val) ? '#' : `txt:${val.length}`}`);
+        if (parametres.length) forme += '?' + parametres.join('&');
+        return forme;
+      } catch { /* pas une adresse */ }
+    }
+    return `txt:${v.length}`;
+  };
+  const decrire = (el) => {
+    const classes = (el.getAttribute('class') || '').trim().split(/\s+/).filter(Boolean).slice(0, 6)
+      .map((c) => '.' + c.replace(/\d{3,}/g, '#').slice(0, 40)).join('');
+    const attributs = [...el.attributes].filter((a) => !/^(class|style|id|alt|title)$/.test(a.name)).slice(0, 12)
+      .map((a) => `${a.name.replace(/\d{3,}/g, '#').slice(0, 30)}=${formeDe(a.value)}`).join(' ');
+    const enfants = [...el.children].slice(0, 6).map((e) => e.tagName.toLowerCase()).join(',');
+    return el.tagName.toLowerCase() + classes + (attributs ? ` [${attributs}]` : '') + (enfants ? ` > ${enfants}` : '');
+  };
+  const A_DECRIRE = 'video, audio, source, iframe, embed, object, img.k_media, [class*="media" i], [class*="video" i], [class*="plyr" i]';
+
+  const mediasEnregistres = async () => {
+    // L'adresse de l'article affiché n'a rien de commun avec celle de la page
+    // d'édition (« …/sg.do?…&ID_FICHE=… ») : on la prend au lien de retour vers
+    // l'article, en tête du formulaire. Un nouvel article n'en a pas encore.
+    const retour = [...formulaire.querySelectorAll('a[href]')].find((a) => a.querySelector('.icon--prev'));
+    const vue = retour ? adresse(retour.getAttribute('href')) : null;
+    if (!vue || vue.origin !== location.origin || /(\.do|\/)$/.test(vue.pathname)) {
+      journal.push('article enregistré : ' + (retour ? 'le lien de retour ne mène pas à un article' : 'pas de lien de retour vers l’article') + ', non relu');
+      return [];
+    }
+    try {
+      const reponse = await fetch(vue.origin + vue.pathname, { credentials: 'include' });
+      const type = (reponse.headers.get('content-type') || '').split(';')[0];
+      journal.push(`article enregistré : réponse ${reponse.status} ${type}${reponse.redirected ? ' (redirigée)' : ''}`);
+      if (!reponse.ok || !/html/i.test(type)) return [];
+      const page = new DOMParser().parseFromString(await reponse.text(), 'text/html');
+      const zone = page.querySelector('main') || page.body;
+      const corps = page.querySelector('#corps') || zone;
+      const vus = [...corps.querySelectorAll(A_DECRIRE)];
+      journal.push(`corps de l’article : ${corps === zone ? 'bloc #corps absent' : 'bloc #corps trouvé'}, ${vus.length} élément(s) de média`);
+      vus.slice(0, 15).forEach((el) => journal.push('  ' + decrire(el)));
+      const scripts = [...zone.querySelectorAll('script:not([src])')].filter((s) => /plyr|video|mp4/i.test(s.textContent)).length;
+      if (scripts) journal.push(`  ${scripts} script(s) de la page mentionnent un lecteur ou une vidéo`);
+      // On cherche dans le corps de l'article : dans le code relu, il n'est pas
+      // toujours rangé à l'intérieur de « main » comme dans la page affichée.
+      return [...corps.querySelectorAll(LECTEURS)]
+        .filter((el) => !el.parentElement.closest(LECTEURS))
+        .map((el) => ({ genre: el.matches('audio, .k_audio') ? 'son' : 'video', el: null, adresses: adressesDe(el), enregistre: true }))
+        .filter((media) => media.adresses.length);
+    } catch (erreur) {
+      journal.push('article enregistré : lecture impossible (' + String(erreur && erreur.name || 'erreur') + ')');
+      return [];
+    }
+  };
+  // Autant de lecteurs que d'aperçus : chacun complète l'aperçu de même rang.
+  // Sinon ils sont listés à part.
+  const completer = async (medias) => {
+    const apercus = medias.filter((m) => m.el && (m.genre === 'video' || m.genre === 'son'));
+    if (!apercus.length) return;
+    const enregistres = await mediasEnregistres();
+    if (enregistres.length === apercus.length) {
+      apercus.forEach((apercu, rang) => { apercu.secours = enregistres[rang].adresses; });
+    } else {
+      apercus.forEach((apercu) => { apercu.doublon = enregistres.length > 0; });
+      medias.push(...enregistres);
+    }
+  };
+
   // ---- Examen d'un média ----
   const NOMS = { image: 'Image', video: 'Vidéo', son: 'Son', illustration: 'Illustration', piece: 'Pièce jointe' };
   const examiner = async (media, seuils) => {
@@ -189,9 +297,11 @@
       // comme vidéo ou son ; à défaut, celui dont le nom le dit.
       let fichier = null;
       let autre = null;
-      for (const u of media.adresses) {
-        if (!chezMbn(u)) { media.ailleurs = true; continue; }
+      const connues = new Set(media.adresses.map((u) => u.href));
+      for (const u of [...media.adresses, ...(media.secours || []).filter((s) => !connues.has(s.href))]) {
+        if (!chezMbn(u)) { media.ailleurs = true; journal.push(`sonde : ${formeDe(u.href)} → hors de MBN, non interrogé`); continue; }
         const mesure = await mesurer(u, false);
+        journal.push(`sonde : ${formeDe(u.href)} → ${mesure ? `${mesure.type || 'type inconnu'}, ${ecrirePoids(mesure.poids)}` : 'pas de taille communiquée'}`);
         if (!mesure) continue;
         const estMedia = /^(video|audio)\//.test(mesure.type) || EXT_VIDEO.test(u.pathname) || EXT_SON.test(u.pathname);
         if (estMedia && (!fichier || mesure.poids > fichier.poids)) fichier = { u, ...mesure };
@@ -200,8 +310,10 @@
       const retenu = fichier || autre;
       if (retenu) {
         media.poids = retenu.poids;
-        media.nom = nomDe(retenu.u);
+        // Une page de service (« ….do ») n'est pas un nom de fichier.
+        media.nom = retenu.nom || (/\.do$/i.test(retenu.u.pathname) ? '' : nomDe(retenu.u));
         media.ailleurs = false;
+        media.enregistre = media.enregistre || !connues.has(retenu.u.href);
       } else if (!media.ailleurs) {
         media.introuvable = true;
       }
@@ -239,7 +351,13 @@
   };
   reglage.append('Seuils : ', champSeuil('image', 'Ko', 'Poids maximal conseillé pour une image, en Ko'),
     ' · ', champSeuil('video', 'Mo', 'Poids maximal conseillé pour une vidéo, un son ou une pièce jointe, en Mo'));
-  volet.append(bouton, bilan, liste, reglage);
+  const details = creer('details', 'mbn-medias-details');
+  details.hidden = true;
+  const texteDetails = creer('pre');
+  details.append(creer('summary', '', 'Détails techniques (sans nom ni adresse)'),
+    creer('p', '', 'Si une vidéo reste non mesurée, copiez ces lignes et transmettez-les : elles ne contiennent que la forme des adresses.'),
+    texteDetails);
+  volet.append(bouton, bilan, liste, details, reglage);
 
   const lireSeuils = () => {
     const seuils = { ...SEUILS };
@@ -284,8 +402,9 @@
       if (media.poids != null) details.push(ecrirePoids(media.poids));
       if (media.taille) details.push(media.taille);
       if (media.ailleurs) details.push('hébergé hors de MBN, non mesuré');
-      else if (media.introuvable) details.push('fichier introuvable dans la page');
+      else if (media.introuvable) details.push(media.doublon ? 'aperçu ; fichier listé à part' : 'fichier introuvable, même dans l’article enregistré');
       else if (media.poids == null) details.push('poids non communiqué par MBN');
+      if (media.enregistre && media.poids != null) details.push('d’après l’article enregistré');
       ligne.append(titre, creer('span', 'mbn-media-details', details.join(' · ')));
       for (const remarque of media.remarques) ligne.append(creer('span', 'mbn-media-remarque', remarque));
       return ligne;
@@ -307,7 +426,10 @@
     bilan.textContent = 'Analyse en cours…';
     try {
       const seuils = lireSeuils();
+      journal = [];
       const medias = inventaire();
+      for (const media of medias.filter((m) => m.el && m.genre !== 'illustration' && m.genre !== 'piece')) journal.push('éditeur : ' + decrire(media.el));
+      await completer(medias);
       // Quelques fichiers à la fois, pour ne pas assaillir MBN.
       let suivant = 0;
       const ouvrier = async () => {
@@ -318,7 +440,10 @@
         }
       };
       await Promise.all(Array.from({ length: 4 }, ouvrier));
-      afficher(medias);
+      // Un lecteur de l'article enregistré dont rien n'a pu être mesuré n'apprend rien.
+      afficher(medias.filter((m) => m.el || m.poids != null || m.ailleurs));
+      texteDetails.textContent = journal.join('\n');
+      details.hidden = !medias.some((m) => (m.genre === 'video' || m.genre === 'son') && m.poids == null);
     } catch {
       bilan.textContent = 'L’analyse a échoué.';
       bilan.className = 'mbn-medias-bilan mbn-medias-alerte';

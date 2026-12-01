@@ -108,13 +108,23 @@ d'établissement ou de classe réelle, ni une capture.
 - Poids des médias d'un article (`article-medias.js`, demande du 2026-12-01) :
   seulement sur le clic « Analyser les médias », lecture de l'en-tête (`HEAD`,
   à défaut premier octet) des fichiers hébergés par MBN, jamais de leur
-  contenu, jamais d'un hébergeur extérieur ; un autre sous-domaine de MBN passe
+  contenu, jamais d'un hébergeur extérieur. L'éditeur ne montre une vidéo que
+  par une image d'aperçu (`img.k_video`, servie par `lectureImageToolbox`) :
+  le fichier est cherché dans l'article enregistré, dont l'adresse est celle
+  du lien de retour en tête du formulaire (lien portant `.icon--prev` ; rien à
+  voir avec l'adresse d'édition `…/sg.do?…&ID_FICHE=…`). Son code contient
+  `div.wysiwyg_media--video > video > source[src]` (`lectureFichiergw`), que
+  MBN retire de la page une fois le lecteur installé : il faut donc relire le
+  code de l'article, pas la page affichée. Ne pas deviner d'adresse en
+  modifiant les paramètres d'une page de service de MBN ; un autre sous-domaine de MBN passe
   par `arriere-plan.js` (message `poids-media`, adresses vérifiées des deux
   côtés). Le volet signale, il ne modifie ni l'article ni ses fichiers ; ses
   champs de seuil (`articleSeuils`) ne doivent pas être vus par MBN comme une
   modification de l'article.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
-  hébergement et extension des adresses, jamais leur valeur.
+  hébergement et extension des adresses, nom de la page de service et des
+  paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…
+  en majuscules).
 - `mise-a-jour.js` écrit dans le dossier de l'extension : il doit toujours
   vérifier que le dossier choisi et l'archive contiennent bien cette extension
   (même `name` dans `manifest.json`), ne rien supprimer, et écrire

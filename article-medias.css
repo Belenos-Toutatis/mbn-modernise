@@ -116,3 +116,27 @@ html.mbn-moderne .mbn-edition-article .mbn-media-montre {
   outline: 4px solid #f59f00 !important;
   outline-offset: 2px;
 }
+
+/* Détails techniques, proposés quand une vidéo reste non mesurée. */
+html.mbn-moderne .mbn-edition-article .mbn-medias-details {
+  margin: 10px 0 0;
+  color: #52606d;
+  font-size: 12.5px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-details > summary {
+  cursor: pointer;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-details > pre {
+  max-height: 260px;
+  margin: 6px 0 0;
+  padding: 8px;
+  overflow: auto;
+  border: 1px solid #e4e7eb;
+  border-radius: 6px;
+  background: #f7f9fb;
+  color: #1f2933;
+  font: 11.5px/1.45 ui-monospace, monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: all;
+}
