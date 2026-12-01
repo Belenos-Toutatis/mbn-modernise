@@ -105,6 +105,16 @@ d'établissement ou de classe réelle, ni une capture.
 - Aucune requête vers l'extérieur, hormis la lecture du `manifest.json` publié
   et, sur un clic de l'utilisateur dans `mise-a-jour.html`, le téléchargement
   de l'archive ZIP du dépôt (mise à jour en un clic, demandée le 2026-11-18).
+- Poids des médias d'un article (`article-medias.js`, demande du 2026-12-01) :
+  seulement sur le clic « Analyser les médias », lecture de l'en-tête (`HEAD`,
+  à défaut premier octet) des fichiers hébergés par MBN, jamais de leur
+  contenu, jamais d'un hébergeur extérieur ; un autre sous-domaine de MBN passe
+  par `arriere-plan.js` (message `poids-media`, adresses vérifiées des deux
+  côtés). Le volet signale, il ne modifie ni l'article ni ses fichiers ; ses
+  champs de seuil (`articleSeuils`) ne doivent pas être vus par MBN comme une
+  modification de l'article.
+- La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
+  hébergement et extension des adresses, jamais leur valeur.
 - `mise-a-jour.js` écrit dans le dossier de l'extension : il doit toujours
   vérifier que le dossier choisi et l'archive contiennent bien cette extension
   (même `name` dans `manifest.json`), ne rien supprimer, et écrire

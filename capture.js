@@ -63,6 +63,28 @@ globalThis.__mbnCapture = function () {
       if (/pdf/i.test(src + type)) s += ' (pdf)';
       if (/^blob:/.test(src)) s += ' (blob)';
     }
+    // Médias : nom de chaque attribut et forme de sa valeur (hébergement et
+    // extension d'une adresse, sinon longueur), sans jamais la valeur elle-même.
+    if (/^(IMG|VIDEO|AUDIO|SOURCE)$/.test(el.tagName)) {
+      const formes = [];
+      for (const a of el.attributes) {
+        if (/^(class|style|id|alt|title)$/.test(a.name)) continue;
+        let forme = `txt:${a.value.length}`;
+        if (/^data:/i.test(a.value)) forme = 'data:';
+        else if (/^blob:/i.test(a.value)) forme = 'blob:';
+        else if (/[/.]/.test(a.value) && !/\s/.test(a.value.trim())) {
+          try {
+            const u = new URL(a.value.trim(), location.href);
+            const ext = /\.([a-z0-9]{2,5})$/i.exec(u.pathname);
+            forme = (u.origin === location.origin ? 'même-site' : u.hostname.endsWith('.monbureaunumerique.fr') ? 'autre-mbn' : 'externe') +
+              `/${u.pathname.split('/').filter(Boolean).length}` + (ext ? '.' + ext[1].toLowerCase() : '') + (u.search ? '?' : '');
+          } catch { /* pas une adresse */ }
+        }
+        formes.push(`${masquer(a.name).slice(0, 30)}=${forme}`);
+      }
+      if (el.tagName === 'IMG' && el.naturalWidth) formes.push(`réel=${el.naturalWidth}×${el.naturalHeight}`);
+      if (formes.length) s += ` média[${formes.slice(0, 12).join(' ')}]`;
+    }
     const style = el.getAttribute('style');
     if (style) {
       const propre = style

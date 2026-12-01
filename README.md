@@ -30,6 +30,7 @@ téléchargement d'une nouvelle version n'a lieu que si vous le demandez.
 | Cahier de textes, vues en liste | séances en cartes, raccourcis de période, filtre instantané par classe et par texte, critères mémorisés, index par mois |
 | Évaluations, relevés de notes, appréciations et conseils de classe, listes | filtres et tri mémorisés, lignes colorées par classe, titres affichés en entier ; heure de diffusion des résultats choisie sur des molettes à faire défiler, calendriers de choix de la date et de la séance plus lisibles, ainsi que la petite fenêtre de choix entre plusieurs séances d'un même jour |
 | Évaluations, paramètres et saisie des notes | page recentrée, raccourcis de diffusion des résultats (dont « Après l'évaluation »), énoncé et corrigé reportés à la date des résultats quand celle-ci change (jamais avant), avec raccourcis « = résultats », +1, +2, +3 jours et +1 semaine, barèmes et coefficients d'un clic, boutons « Valider » toujours à l'écran et Ctrl+S ; saisie des notes : grille d'élèves resserrée, élèves sans évaluation repérés, avancement, niveaux de compétence et motifs de non-notation en boutons, Entrée ou flèches pour changer d'élève, répartition des notes ; choix des compétences : fenêtre agrandie, filtre instantané, discipline rouverte par référentiel |
+| Articles, édition | volet « Poids des médias » : sur un clic, mesure les images, vidéos, sons, illustration et pièces jointes de l'article et signale ceux à réduire (seuils réglables, image trop large) ; un clic sur un média le montre dans la page |
 | Relevé de notes d'une classe | tableau à la largeur de son contenu, lignes resserrées, noms en entier, titres de colonnes qui restent en vue, bilan de la classe (moyenne, extrêmes, répartition), jauge sous chaque moyenne |
 | Fiche d'un élève | résumé étroit qui reste en vue, contenu des onglets à une largeur de lecture sans déplacer le cadre de la page (l'emploi du temps garde toute la largeur), un cadre par responsable avec libellés et valeurs côte à côte, compteurs de vie scolaire en cartes, pastille de classe colorée, dernier onglet consulté rouvert |
 | Appels | feuille d'appel remise dans la page, états colorés, bilan chiffré ; historique avec appels non saisis repérés et raccourcis de période |
@@ -148,6 +149,7 @@ sur votre ordinateur ; relisez-le avant de le transmettre.
 | `releve.*` | relevé de notes d'une classe |
 | `fiche-eleve.*` | fiche d'un élève |
 | `appels.*` | appels |
+| `article-medias.*` | édition d'un article : poids des médias (l'en-tête d'un fichier d'un autre sous-domaine de MBN est lu par `arriere-plan.js`) |
 | `connexion.*`, `connexion-academie.*`, `connexion-saisie.*`, `coffre.js` | connexion : choix du profil sur MBN, page de connexion de l'académie, fenêtre de saisie des identifiants, coffre chiffré (chargé par `arriere-plan.js`) |
 
 ## Limites

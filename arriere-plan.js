@@ -66,3 +66,38 @@ chrome.runtime.onMessage.addListener((message, _expediteur, repondre) => {
   return true;
 });
 chrome.storage.onChanged.addListener((changements) => { if (changements.verifierMaj) verifier(); });
+
+// ---- Poids d'un média hébergé par MBN (article-medias.js) ----
+// L'éditeur d'articles ne peut pas interroger un autre sous-domaine de MBN que
+// le sien. Sur demande d'une page de MBN, on lit ici l'en-tête du fichier, et
+// lui seul : jamais son contenu, jamais une adresse hors de MBN.
+const SUFFIXE_MBN = '.monbureaunumerique.fr';
+const estMbn = (adresse) => {
+  try {
+    const u = new URL(adresse);
+    return u.protocol === 'https:' && u.hostname.endsWith(SUFFIXE_MBN);
+  } catch { return false; }
+};
+const poidsMedia = async (adresse) => {
+  const lire = (r, total) => ({ poids: total, type: (r.headers.get('content-type') || '').split(';')[0].trim().toLowerCase() });
+  try {
+    const tete = await fetch(adresse, { method: 'HEAD', credentials: 'include', redirect: 'error' });
+    const longueur = Number(tete.headers.get('content-length'));
+    if (tete.ok && longueur > 0) return lire(tete, longueur);
+  } catch { /* on tente l'autre méthode */ }
+  const arret = new AbortController();
+  try {
+    const r = await fetch(adresse, { headers: { Range: 'bytes=0-0' }, credentials: 'include', redirect: 'error', signal: arret.signal });
+    const plage = /\/(\d+)\s*$/.exec(r.headers.get('content-range') || '');
+    const longueur = r.status === 206 && plage ? Number(plage[1]) : r.status === 200 ? Number(r.headers.get('content-length')) : 0;
+    const resultat = r.ok && longueur > 0 ? lire(r, longueur) : null;
+    arret.abort();
+    return resultat;
+  } catch { return null; }
+};
+chrome.runtime.onMessage.addListener((message, expediteur, repondre) => {
+  if (!message || message.mbn !== 'poids-media') return false;
+  if (!expediteur.tab || !estMbn(expediteur.url || '') || !estMbn(message.url)) { repondre(null); return false; }
+  poidsMedia(message.url).then(repondre, () => repondre(null));
+  return true;
+});

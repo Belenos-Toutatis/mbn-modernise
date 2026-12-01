@@ -1,0 +1,118 @@
+/* MBN modernisé — édition d'un article : volet « Poids des médias »
+   (article-medias.js pose « mbn-edition-article » sur le formulaire). */
+
+.mbn-edition-article .mbn-medias {
+  display: none;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias {
+  display: flow-root;
+  margin-bottom: 32px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-bilan {
+  min-height: 1.4em;
+  margin: 10px 0 0;
+  color: #3e4c59;
+  font-weight: 600;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-bilan:empty {
+  display: none;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-alerte {
+  color: #b42318;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-bien {
+  color: #18794e;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-liste {
+  max-height: 420px;
+  margin: 8px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 7px 0 7px 10px;
+  border-top: 1px solid #e4e7eb;
+  border-left: 3px solid #c5ccd3;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-lourd {
+  border-left-color: #d9480f;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-bon {
+  border-left-color: #2b8a3e;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-titre {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f2933;
+  font: inherit;
+  text-align: left;
+}
+html.mbn-moderne .mbn-edition-article button.mbn-media-titre {
+  cursor: pointer;
+}
+html.mbn-moderne .mbn-edition-article button.mbn-media-titre:hover .mbn-media-nom {
+  text-decoration: underline;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-etat {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border-radius: 9px;
+  background: #e4e7eb;
+  color: #3e4c59;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 18px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-lourd .mbn-media-etat {
+  background: #fde8df;
+  color: #a3330a;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-bon .mbn-media-etat {
+  background: #e3f4e7;
+  color: #1c6b30;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-nom {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-details {
+  color: #52606d;
+  font-size: 12.5px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-media-remarque {
+  color: #a3330a;
+  font-size: 12.5px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-seuils {
+  margin: 12px 0 0;
+  color: #52606d;
+  font-size: 12.5px;
+}
+html.mbn-moderne .mbn-edition-article .mbn-medias-seuils input {
+  width: 62px;
+  padding: 2px 4px;
+  border: 1px solid #c5ccd3;
+  border-radius: 4px;
+  background: #fff;
+  color: #1f2933;
+  font: inherit;
+}
+/* Média montré depuis le volet. */
+html.mbn-moderne .mbn-edition-article .mbn-media-montre {
+  outline: 4px solid #f59f00 !important;
+  outline-offset: 2px;
+}

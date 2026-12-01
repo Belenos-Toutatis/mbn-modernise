@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MBN modernisé",
-  "version": "0.39.0",
+  "version": "0.40.0",
   "description": "Corrige et modernise l'affichage de Mon Bureau Numérique (messagerie, aperçus PDF).",
   "icons": {
     "16": "icones/icone-16.png",
@@ -53,6 +53,7 @@
         "roue-heure.css",
         "calendriers.css",
         "menu.css",
+        "article-medias.css",
         "connexion.css"
       ],
       "all_frames": true,
@@ -88,6 +89,7 @@
         "releve.js",
         "fiche-eleve.js",
         "appels.js",
+        "article-medias.js",
         "menu.js",
         "rafraichissement.js",
         "infobulles.js",
