@@ -5,8 +5,9 @@
 // illustration et ses pièces jointes, et signale ceux qu'il vaut mieux réduire
 // avant de publier (fichier trop lourd, image bien plus large que nécessaire).
 //
-// Une vidéo n'est montrée dans l'éditeur que par une image d'aperçu : son
-// fichier est cherché dans l'article tel qu'il est enregistré, relu pour cela.
+// Une vidéo n'est montrée dans l'éditeur que par une image d'aperçu, une
+// galerie par une icône : leurs fichiers sont cherchés dans l'article tel
+// qu'il est enregistré, relu pour cela.
 //
 // Rien n'est modifié dans l'article. Le poids d'une image déjà affichée est lu
 // dans les mesures du navigateur ; sinon l'extension demande à MBN l'en-tête
@@ -147,6 +148,14 @@
     const dansPage = editeur ? [...editeur.querySelectorAll(SELECTEUR)].filter((el) => !el.closest('.ck-widget__type-around, .ck-widget__selection-handle')) : [];
     for (const el of dansPage) {
       if (el.closest('video, audio, object') && !el.matches('video, audio, object')) continue;
+      // Une galerie n'est dans l'éditeur qu'une icône portant son numéro
+      // (« [kgp]123[/kgp] ») ; un formulaire aussi, et n'a rien à mesurer.
+      if (el.matches('img.k_gp')) {
+        const numero = /\[kgp\]\s*(\d+)\s*\[\/kgp\]/i.exec(el.getAttribute('data-tag') || '');
+        medias.push({ genre: 'galerie', el, adresses: [], numero: numero ? numero[1] : '' });
+        continue;
+      }
+      if (el.matches('img[class*="k_form" i]')) continue;
       const adresses = adressesDe(el);
       adresses.forEach((u) => vues.add(u.href));
       medias.push({ genre: genreDe(el), el, adresses });
@@ -226,6 +235,7 @@
   };
   const A_DECRIRE = 'video, audio, source, iframe, embed, object, img.k_media, [class*="media" i], [class*="video" i], [class*="plyr" i]';
 
+  const RIEN = { lecteurs: [], galeries: [] };
   const mediasEnregistres = async () => {
     // L'adresse de l'article affiché n'a rien de commun avec celle de la page
     // d'édition (« …/sg.do?…&ID_FICHE=… ») : on la prend au lien de retour vers
@@ -234,13 +244,13 @@
     const vue = retour ? adresse(retour.getAttribute('href')) : null;
     if (!vue || vue.origin !== location.origin || /(\.do|\/)$/.test(vue.pathname)) {
       journal.push('article enregistré : ' + (retour ? 'le lien de retour ne mène pas à un article' : 'pas de lien de retour vers l’article') + ', non relu');
-      return [];
+      return RIEN;
     }
     try {
       const reponse = await fetch(vue.origin + vue.pathname, { credentials: 'include' });
       const type = (reponse.headers.get('content-type') || '').split(';')[0];
       journal.push(`article enregistré : réponse ${reponse.status} ${type}${reponse.redirected ? ' (redirigée)' : ''}`);
-      if (!reponse.ok || !/html/i.test(type)) return [];
+      if (!reponse.ok || !/html/i.test(type)) return RIEN;
       const page = new DOMParser().parseFromString(await reponse.text(), 'text/html');
       const zone = page.querySelector('main') || page.body;
       const corps = page.querySelector('#corps') || zone;
@@ -251,31 +261,88 @@
       if (scripts) journal.push(`  ${scripts} script(s) de la page mentionnent un lecteur ou une vidéo`);
       // On cherche dans le corps de l'article : dans le code relu, il n'est pas
       // toujours rangé à l'intérieur de « main » comme dans la page affichée.
-      return [...corps.querySelectorAll(LECTEURS)]
+      const lecteurs = [...corps.querySelectorAll(LECTEURS)]
         .filter((el) => !el.parentElement.closest(LECTEURS))
         .map((el) => ({ genre: el.matches('audio, .k_audio') ? 'son' : 'video', el: null, adresses: adressesDe(el), enregistre: true }))
         .filter((media) => media.adresses.length);
+      // Galeries : la liste des photos est donnée à MBN par un script de la
+      // page, « initGalerieAlbum(numéro, "titre", [{nom, url}, …]) ».
+      const galeries = [];
+      for (const script of page.querySelectorAll('script:not([src])')) {
+        for (const appel of script.textContent.matchAll(/initGalerieAlbum\(\s*(\d+)\s*,\s*"((?:[^"\\]|\\.)*)"\s*,\s*\[([\s\S]*?)\]/g)) {
+          const photos = [];
+          for (const objet of appel[3].matchAll(/\{([^{}]*)\}/g)) {
+            const url = /url\s*:\s*"([^"]+)"/.exec(objet[1]);
+            const nom = /nom\s*:\s*"((?:[^"\\]|\\.)*)"/.exec(objet[1]);
+            const u = url ? adresse(url[1]) : null;
+            if (u) photos.push({ u, nom: nom ? nom[1] : '' });
+          }
+          // Le titre est écrit en HTML (« &mdash; ») et se termine par le nombre de photos.
+          const titre = (new DOMParser().parseFromString(appel[2], 'text/html').body.textContent || '').split(/\s+[\u2014\u2013-]\s+\d+\s+photos?\s*$/i)[0].trim();
+          galeries.push({ genre: 'galerie', el: null, adresses: [], numero: appel[1], titre, photos, enregistre: true });
+          journal.push(`galerie de l’article : ${photos.length} photo(s)` + (photos[0] ? `, ${formeDe(photos[0].u.href)}` : ''));
+        }
+      }
+      return { lecteurs, galeries };
     } catch (erreur) {
       journal.push('article enregistré : lecture impossible (' + String(erreur && erreur.name || 'erreur') + ')');
-      return [];
+      return RIEN;
     }
   };
   // Autant de lecteurs que d'aperçus : chacun complète l'aperçu de même rang.
   // Sinon ils sont listés à part.
   const completer = async (medias) => {
     const apercus = medias.filter((m) => m.el && (m.genre === 'video' || m.genre === 'son'));
-    if (!apercus.length) return;
-    const enregistres = await mediasEnregistres();
-    if (enregistres.length === apercus.length) {
-      apercus.forEach((apercu, rang) => { apercu.secours = enregistres[rang].adresses; });
+    const icones = medias.filter((m) => m.el && m.genre === 'galerie');
+    if (!apercus.length && !icones.length) return;
+    const { lecteurs, galeries } = await mediasEnregistres();
+    if (lecteurs.length === apercus.length) {
+      apercus.forEach((apercu, rang) => { apercu.secours = lecteurs[rang].adresses; });
     } else {
-      apercus.forEach((apercu) => { apercu.doublon = enregistres.length > 0; });
-      medias.push(...enregistres);
+      apercus.forEach((apercu) => { apercu.doublon = lecteurs.length > 0; });
+      medias.push(...lecteurs);
+    }
+    // Une galerie se retrouve par son numéro ; celles que l'éditeur n'a plus sont ignorées.
+    for (const icone of icones) {
+      const galerie = galeries.find((g) => g.numero === icone.numero) || (icones.length === 1 && galeries.length === 1 ? galeries[0] : null);
+      if (galerie) { icone.photos = galerie.photos; icone.titre = galerie.titre; icone.enregistre = true; }
     }
   };
 
   // ---- Examen d'un média ----
-  const NOMS = { image: 'Image', video: 'Vidéo', son: 'Son', illustration: 'Illustration', piece: 'Pièce jointe' };
+  const NOMS = { image: 'Image', video: 'Vidéo', son: 'Son', galerie: 'Galerie', illustration: 'Illustration', piece: 'Pièce jointe' };
+  // Pèse chaque photo d'une galerie, quelques-unes à la fois.
+  const peserGalerie = async (media, seuils, remarques) => {
+    if (!media.photos) { media.introuvable = true; return; }
+    const limite = seuils.image * 1024;
+    let suivant = 0;
+    let total = 0;
+    let mesurees = 0;
+    const lourdes = [];
+    const ouvrier = async () => {
+      while (suivant < media.photos.length) {
+        const photo = media.photos[suivant];
+        suivant += 1;
+        const mesure = chezMbn(photo.u) ? await mesurer(photo.u, false) : null;
+        if (!mesure) continue;
+        mesurees += 1;
+        total += mesure.poids;
+        if (mesure.poids > limite) lourdes.push({ nom: mesure.nom || photo.nom, poids: mesure.poids });
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, ouvrier));
+    journal.push(`galerie : ${mesurees} photo(s) mesurée(s) sur ${media.photos.length}, ${ecrirePoids(total)}`);
+    media.nom = media.titre || '';
+    media.taille = `${media.photos.length} photo${media.photos.length > 1 ? 's' : ''}`;
+    if (mesurees < media.photos.length) media.taille += `, dont ${media.photos.length - mesurees} non mesurée${media.photos.length - mesurees > 1 ? 's' : ''}`;
+    if (mesurees) media.poids = total;
+    if (lourdes.length) {
+      lourdes.sort((a, b) => b.poids - a.poids);
+      remarques.push(`${lourdes.length} photo${lourdes.length > 1 ? 's' : ''} au-dessus de ${ecrirePoids(limite)}`);
+      for (const photo of lourdes.slice(0, 5)) remarques.push(`${photo.nom || 'photo'} : ${ecrirePoids(photo.poids)}`);
+      if (lourdes.length > 5) remarques.push(`… et ${lourdes.length - 5} autre${lourdes.length > 6 ? 's' : ''}`);
+    }
+  };
   const examiner = async (media, seuils) => {
     const remarques = [];
     if (media.genre === 'image') {
@@ -318,7 +385,8 @@
         media.introuvable = true;
       }
     }
-    if (media.poids != null) {
+    if (media.genre === 'galerie') await peserGalerie(media, seuils, remarques);
+    else if (media.poids != null) {
       const limite = media.genre === 'image' || media.genre === 'illustration' ? seuils.image * 1024 : seuils.video * 1048576;
       if (media.poids > limite) remarques.unshift(`${ecrirePoids(media.poids)} : plus que le seuil de ${ecrirePoids(limite)}`);
     }
@@ -402,6 +470,7 @@
       if (media.poids != null) details.push(ecrirePoids(media.poids));
       if (media.taille) details.push(media.taille);
       if (media.ailleurs) details.push('hébergé hors de MBN, non mesuré');
+      else if (media.introuvable && media.genre === 'galerie') details.push('photos introuvables dans l’article enregistré');
       else if (media.introuvable) details.push(media.doublon ? 'aperçu ; fichier listé à part' : 'fichier introuvable, même dans l’article enregistré');
       else if (media.poids == null) details.push('poids non communiqué par MBN');
       if (media.enregistre && media.poids != null) details.push('d’après l’article enregistré');
@@ -443,7 +512,7 @@
       // Un lecteur de l'article enregistré dont rien n'a pu être mesuré n'apprend rien.
       afficher(medias.filter((m) => m.el || m.poids != null || m.ailleurs));
       texteDetails.textContent = journal.join('\n');
-      details.hidden = !medias.some((m) => (m.genre === 'video' || m.genre === 'son') && m.poids == null);
+      details.hidden = !medias.some((m) => (m.genre === 'video' || m.genre === 'son' || m.genre === 'galerie') && m.poids == null);
     } catch {
       bilan.textContent = 'L’analyse a échoué.';
       bilan.className = 'mbn-medias-bilan mbn-medias-alerte';

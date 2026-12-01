@@ -115,8 +115,13 @@ d'établissement ou de classe réelle, ni une capture.
   voir avec l'adresse d'édition `…/sg.do?…&ID_FICHE=…`). Son code contient
   `div.wysiwyg_media--video > video > source[src]` (`lectureFichiergw`), que
   MBN retire de la page une fois le lecteur installé : il faut donc relire le
-  code de l'article, pas la page affichée. Ne pas deviner d'adresse en
-  modifiant les paramètres d'une page de service de MBN ; un autre sous-domaine de MBN passe
+  code de l'article, pas la page affichée. Une galerie n'est dans l'éditeur
+  qu'une icône `img.k_gp` portant `data-tag="[kgp]numéro[/kgp]"` ; ses photos
+  sont listées dans un script de l'article, `initGalerieAlbum(numéro, "titre",
+  [{nom, url}, …])` (`ressources-galerie`), et pesées une à une sans être
+  téléchargées (donc sans leurs dimensions). `img.k_form_v2` est l'icône d'un
+  formulaire, à ignorer. Ne pas deviner d'adresse en modifiant les paramètres
+  d'une page de service de MBN ; un autre sous-domaine de MBN passe
   par `arriere-plan.js` (message `poids-media`, adresses vérifiées des deux
   côtés). Le volet signale, il ne modifie ni l'article ni ses fichiers ; ses
   champs de seuil (`articleSeuils`) ne doivent pas être vus par MBN comme une
