@@ -5,7 +5,8 @@
 // semaine affichée, le script relit donc les plannings de réservation que vous
 // avez déjà ouverts (planning-resa.js en retient l'adresse), n'en garde que vos
 // réservations et pose une étiquette sur la séance du même créneau. L'étiquette
-// mène au planning et son infobulle nomme chaque ressource réservée. Lecture seule : rien n'est réservé, modifié ni enregistré,
+// mène au planning et son infobulle nomme chaque ressource réservée ; l'aperçu
+// qui s'ouvre au clic sur une séance les rappelle aussi. Lecture seule : rien n'est réservé, modifié ni enregistré,
 // et les réservations des collègues ne sont pas conservées.
 
 (() => {
@@ -192,8 +193,50 @@
     }
   };
 
+  // ---- Aperçu de la séance (volet ouvert par un clic sur une séance) ----
+  // Les ressources réservées pour la séance choisie y sont rappelées, sous
+  // l'en-tête, avec un lien vers le planning.
+  const groupesDe = new WeakMap(); // carte → groupes
+  const apercu = () => {
+    const fenetre = document.getElementById('cdt-scheduler-scheduler-window');
+    const entete = fenetre && !fenetre.classList.contains('hide') && fenetre.querySelector('.js-window__header .panel');
+    const carte = grille.querySelector('.scheduler__card--focus');
+    const groupes = (entete && moderne() && carte && groupesDe.get(carte)) || [];
+    const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}|${g.noms.join(';')}`).join('§');
+    const ancien = fenetre && fenetre.querySelector('.mbn-resa-apercu');
+    if (ancien && (ancien.dataset.signature !== signature || !entete || !entete.contains(ancien))) ancien.remove();
+    else if (ancien) return;
+    if (!groupes.length) return;
+    const bloc = document.createElement('div');
+    bloc.className = 'mbn-resa-apercu';
+    bloc.dataset.signature = signature;
+    for (const g of groupes) {
+      const titre = document.createElement('div');
+      titre.className = 'mbn-resa-apercu__titre';
+      titre.append(`Réservé, ${g.heures} — `);
+      const lien = document.createElement('a');
+      lien.href = g.adresse;
+      lien.textContent = g.titre;
+      lien.title = 'Ouvrir le planning';
+      titre.append(lien);
+      const liste = document.createElement('ul');
+      const lignes = g.lignes.length ? g.lignes : g.couleurs.map((couleur) => ({ couleur, nom: '' }));
+      for (const l of lignes) {
+        const li = document.createElement('li');
+        const pastille = document.createElement('span');
+        pastille.className = 'mbn-resa-pastille';
+        if (l.couleur) pastille.style.backgroundColor = l.couleur;
+        li.append(pastille, l.nom || 'Ressource réservée');
+        liste.append(li);
+      }
+      bloc.append(titre, liste);
+    }
+    entete.append(bloc);
+  };
+
   // ---- Étiquettes ----
   const poser = (carte, groupes) => {
+    groupesDe.set(carte, groupes);
     const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}|${g.noms.join(';')}`).join('§');
     const ancienne = carte.querySelector(':scope .mbn-resa-seance');
     if ((ancienne ? ancienne.dataset.signature : '') === signature) return;
@@ -239,8 +282,19 @@
     const seances = []; // { carte, date, d, f } puis debut, fin
     for (const jour of grille.querySelectorAll('.js-scheduler__day')) {
       const date = lireDate((jour.querySelector('.js-scheduler__header-date') || {}).textContent);
-      if (!date) continue;
       for (const carte of jour.querySelectorAll('.scheduler__card')) {
+        // MBN donne le début et la fin de chaque séance (data-start-date,
+        // data-end-date, en millisecondes) ; à défaut, ses lignes de grille.
+        const a = Number(carte.dataset.startDate);
+        const b = Number(carte.dataset.endDate);
+        if (a > 1e11 && b > a && b - a < 864e5) {
+          const quand = new Date(a);
+          const minuit = new Date(quand.getFullYear(), quand.getMonth(), quand.getDate());
+          const debut = Math.round((a - minuit.getTime()) / 60000);
+          seances.push({ carte, date: minuit, debut, fin: debut + Math.round((b - a) / 60000) });
+          continue;
+        }
+        if (!date) continue;
         const d = parseInt(carte.style.gridRowStart, 10);
         const f = parseInt(carte.style.gridRowEnd, 10);
         if (!(d >= 1 && f > d)) continue;
@@ -261,8 +315,11 @@
         reservations.push({ source: r, titre, adresse, jour: r.jour, debut: r.debut, fin: r.fin, couleur: r.couleur, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
       }
     }
-    const depart = debutGrille(seances, reservations);
-    for (const s of seances) { s.debut = depart + (s.d - 1) * 5; s.fin = depart + (s.f - 1) * 5; }
+    const sansHeure = seances.filter((s) => s.debut === undefined);
+    if (sansHeure.length) {
+      const depart = debutGrille(sansHeure, reservations);
+      for (const s of sansHeure) { s.debut = depart + (s.d - 1) * 5; s.fin = depart + (s.f - 1) * 5; }
+    }
 
     const grouper = () => {
     const parCarte = new Map(seances.map((s) => [s.carte, []]));
@@ -279,12 +336,22 @@
       if (!meilleure) continue;
       const groupes = parCarte.get(meilleure.carte);
       let groupe = groupes.find((g) => g.adresse === r.adresse);
-      if (!groupe) groupes.push(groupe = { titre: r.titre, adresse: r.adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [], noms: [] });
+      if (!groupe) groupes.push(groupe = { titre: r.titre, adresse: r.adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [], noms: [], lignes: [] });
       groupe.couleurs.push(r.couleur);
       for (const nom of r.source.noms || []) if (!groupe.noms.includes(nom)) groupe.noms.push(nom);
       groupe.noms.sort(new Intl.Collator('fr', { numeric: true, sensitivity: 'base' }).compare);
+      // Pour l'aperçu de la séance : une ligne par ressource, avec sa couleur
+      // quand la réservation n'en désigne qu'une.
+      const noms = r.source.noms || [];
+      for (const nom of noms) {
+        const ligne = groupe.lignes.find((l) => l.nom === nom);
+        if (!ligne) groupe.lignes.push({ nom, couleur: noms.length === 1 ? r.couleur : '' });
+        else if (noms.length === 1 && !ligne.couleur) ligne.couleur = r.couleur;
+      }
+      groupe.lignes.sort((x, y) => x.nom.localeCompare(y.nom, 'fr', { numeric: true, sensitivity: 'base' }));
     }
     for (const [carte, groupes] of parCarte) poser(carte, groupes);
+    apercu();
     };
     grouper();
 
@@ -302,5 +369,16 @@
     planifier();
   }).observe(grille, { childList: true, subtree: true });
   new MutationObserver(planifier).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+  // Le volet d'aperçu s'ouvre, change de séance ou recharge son contenu.
+  let attenteApercu = 0;
+  const planifierApercu = () => { clearTimeout(attenteApercu); attenteApercu = setTimeout(apercu, 120); };
+  const fenetreApercu = document.getElementById('cdt-scheduler-scheduler-window');
+  if (fenetreApercu) {
+    new MutationObserver((mutations) => {
+      if (mutations.every((m) => m.target instanceof Element && m.target.closest('.mbn-resa-apercu'))) return;
+      planifierApercu();
+    }).observe(fenetreApercu, { attributes: true, attributeFilter: ['class'], childList: true, subtree: true });
+  }
+  document.addEventListener('click', () => setTimeout(planifierApercu, 150), true);
   planifier();
 })();

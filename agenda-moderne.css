@@ -233,3 +233,44 @@ html.mbn-moderne .scheduler__card .mbn-resa-pastille {
   border-radius: 50%;
   background: #8a94a0;
 }
+
+/* Les mêmes ressources, dans l'aperçu ouvert par un clic sur la séance */
+.mbn-resa-apercu {
+  display: none;
+}
+html.mbn-moderne .mbn-resa-apercu {
+  display: block;
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border: 1px solid rgba(16, 21, 28, .18);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, .75);
+  color: #1f2933;
+  font-size: 13px;
+  line-height: 1.45;
+}
+html.mbn-moderne .mbn-resa-apercu__titre {
+  font-weight: 700;
+}
+html.mbn-moderne .mbn-resa-apercu__titre a {
+  font-weight: 600;
+}
+html.mbn-moderne .mbn-resa-apercu ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+html.mbn-moderne .mbn-resa-apercu li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+}
+html.mbn-moderne .mbn-resa-apercu .mbn-resa-pastille {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(16, 21, 28, .5);
+  border-radius: 50%;
+  background: #8a94a0;
+}

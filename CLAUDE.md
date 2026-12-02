@@ -155,6 +155,13 @@ d'établissement ou de classe réelle, ni une capture.
   d'origine. La correspondance couleur → nom n'est retenue
   (`resaPlannings[…].couleurs`) que si elle est sans ambiguïté ; sinon les
   noms sont ceux trouvés créneau par créneau.
+  Chaque séance de la vue semaine porte `data-start-date` et `data-end-date`
+  (millisecondes) : c'est la source de ses horaires, les lignes de grille ne
+  servant plus que de repli. L'aperçu ouvert par un clic est
+  `#cdt-scheduler-scheduler-window` (dans `#cdt-scheduler`), la séance
+  choisie porte `scheduler__card--focus` ; la liste des ressources y est
+  ajoutée dans `.js-window__header .panel` (`.mbn-resa-apercu`), et reposée
+  quand MBN recharge le contenu du volet.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…
