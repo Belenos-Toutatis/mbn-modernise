@@ -183,7 +183,7 @@ globalThis.mbnMinuteurVolet = (() => {
     const grille = el('div', 'mbn-mn-grille');
     const fetes = el('div', 'mbn-mn-fetes');
     const vacances = el('div', 'mbn-mn-vacances');
-    const vide = () => ({ starts: {}, ends: {}, off: {}, vacances: [] });
+    const vide = () => ({ starts: {}, ends: {}, off: {}, zone: '', vacances: [] });
     let prefs = vide();
     const sauverPeriodes = () => M.ecrireReglages({ periodes: prefs });
     const lireJourMois = (texte) => {
@@ -225,8 +225,18 @@ globalThis.mbnMinuteurVolet = (() => {
       l.append(caseA(f.cle, f.nom), ` ${f.nom}`);
       fetes.append(l);
     }
-    // Vacances de l'établissement : une période qui y tombe presque entière est
-    // avancée à la semaine de classe précédente.
+    // Vacances de l'établissement : celles de sa zone (calendrier officiel
+    // embarqué), plus d'autres jours sans cours saisis à la main. Une période
+    // qui y tombe presque entière est avancée à la semaine de classe précédente.
+    const zone = el('select', 'mbn-mn-select');
+    zone.setAttribute('aria-label', 'Zone scolaire');
+    for (const [valeur, nom] of [['', 'Aucune (vacances ignorées)'], ...sonneries.zones]) {
+      const o = document.createElement('option');
+      o.value = valeur; o.textContent = nom;
+      zone.append(o);
+    }
+    const zoneInfo = el('p', 'mbn-mn-aide');
+    zone.addEventListener('change', () => { prefs.zone = zone.value; sauverPeriodes(); });
     const dessinerVacances = () => {
       vacances.textContent = '';
       prefs.vacances.forEach((v, i) => {
@@ -234,21 +244,23 @@ globalThis.mbnMinuteurVolet = (() => {
         const champ = (cle, nom) => {
           const c = el('input', 'mbn-mn-jour');
           c.type = 'date'; c.value = v[cle] || '';
-          c.setAttribute('aria-label', `${nom} des vacances ${i + 1}`);
+          c.setAttribute('aria-label', `${nom} des jours sans cours ${i + 1}`);
           c.addEventListener('change', () => { v[cle] = c.value; sauverPeriodes(); });
           return c;
         };
         l.append(el('span', '', 'du'), champ('debut', 'Début'), el('span', '', 'au'), champ('fin', 'Fin'),
-          bouton('✕', 'mbn-mn-bouton--petit', () => { prefs.vacances.splice(i, 1); sauverPeriodes(); }, 'Retirer ces vacances'));
+          bouton('✕', 'mbn-mn-bouton--petit', () => { prefs.vacances.splice(i, 1); sauverPeriodes(); }, 'Retirer ces jours'));
         vacances.append(l);
       });
     };
     calendrier.append(el('p', 'mbn-mn-aide', 'Chaque période a un début et une fin (jour/mois) ; en dehors, la période ordinaire tire un son classique. Un air de la période est tiré au hasard à chaque sonnerie.'),
       grille, fetes,
-      el('p', 'mbn-mn-aide', 'Vacances de l’établissement (facultatif) : une période qui y tombe presque entière, comme Halloween à la Toussaint, est jouée la semaine de classe d’avant.'),
+      el('p', 'mbn-mn-aide', 'Vacances et jours fériés : une période qui tombe presque entière pendant les vacances, comme Halloween à la Toussaint, est jouée la semaine de classe d’avant.'),
+      ligne('Zone scolaire', zone), zoneInfo,
+      el('p', 'mbn-mn-aide', 'Autres jours sans cours (facultatif) :'),
       vacances,
-      bouton('+ Ajouter des vacances', '', () => { prefs.vacances.push({ debut: '', fin: '' }); dessinerVacances(); }),
-      bouton('Dates par défaut', '', () => { const garde = prefs.vacances; prefs = vide(); prefs.vacances = garde; sauverPeriodes(); }, 'Remet les périodes à leurs dates et les réactive ; les vacances sont gardées'));
+      bouton('+ Ajouter des jours', '', () => { prefs.vacances.push({ debut: '', fin: '' }); dessinerVacances(); }),
+      bouton('Dates par défaut', '', () => { const garde = prefs; prefs = vide(); prefs.vacances = garde.vacances; prefs.zone = garde.zone; sauverPeriodes(); }, 'Remet les périodes à leurs dates et les réactive ; la zone et les jours sans cours sont gardés'));
     reglages.append(ligne('Sonnerie', choix, ecouter), ligne('Volume', volume, volumeTexte), ligne('Son court répété', duree),
       periode, calendrier, ligne('Durées d’un clic', champFavoris, el('span', 'mbn-mn-valeur', 'min')));
 
@@ -311,6 +323,7 @@ globalThis.mbnMinuteurVolet = (() => {
       const enSaisie = !!actif && calendrier.contains(actif) && actif.tagName === 'INPUT' && actif.type !== 'checkbox';
       prefs = {
         starts: { ...(p0.starts || {}) }, ends: { ...(p0.ends || {}) }, off: { ...(p0.off || {}) },
+        zone: typeof p0.zone === 'string' ? p0.zone : '',
         vacances: enSaisie ? prefs.vacances : (Array.isArray(p0.vacances) ? p0.vacances : []).map((v) => ({ debut: String(v.debut || ''), fin: String(v.fin || '') })),
       };
       sonneries.reglerPeriodes(prefs);
@@ -320,6 +333,12 @@ globalThis.mbnMinuteurVolet = (() => {
       }
       for (const [cle, c] of Object.entries(casesPeriodes)) c.checked = !prefs.off[cle];
       if (!enSaisie) dessinerVacances();
+      if (actif !== zone) zone.value = prefs.zone;
+      if (zone.value !== prefs.zone) zone.value = '';
+      const jusque = sonneries.calendrierJusquA(prefs.zone);
+      zoneInfo.textContent = jusque
+        ? `Calendrier officiel du ministère, connu jusqu’au ${jusque.split('-').reverse().join('/')}.`
+        : 'Sans zone, seuls les week-ends et les jours fériés sont pris en compte.';
     };
 
     return { element: volet, rafraichir, afficherTemps, montrer, ongletCourant: () => courant };

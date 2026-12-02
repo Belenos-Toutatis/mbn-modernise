@@ -20,7 +20,7 @@ globalThis.mbnMinuteur = (() => {
     volume: 0.8,             // 0 à 1
     duree: 8,                // secondes visées pour un son court, répété
     favoris: [1, 2, 5, 10, 15, 20, 30], // durées d'un clic, en minutes
-    periodes: null,          // { starts: { rentree: 'jj/mm' }, ends: { … }, off: { halloween: true }, vacances: [{ debut, fin }] }
+    periodes: null,          // { starts: { rentree: 'jj/mm' }, ends: { … }, off: { halloween: true }, zone: 'B', vacances: [{ debut, fin }] }
   };
   const VIDE = { minuterie: null, alarme: null };
 

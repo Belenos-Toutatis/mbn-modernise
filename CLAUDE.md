@@ -215,10 +215,15 @@ d'établissement ou de classe réelle, ni une capture.
     reste de l'année est une période ordinaire. Le plan de classe y tire des
     jeux vidéo rétro ; ici, faute des thèmes protégés, ce sont les sons
     classiques et l'air de Tetris (`_SND_ORDINARY`, à rétablir à chaque
-    recopie). Dates, activation et vacances de l'établissement se règlent
-    dans le volet (`minuteurReglages.periodes` = `{ starts, ends, off,
-    vacances }`) : l'extension ne connaît pas les vacances, il faut les saisir
-    pour qu'une période qui y tombe soit avancée à la semaine d'avant.
+    recopie). Dates, activation, zone scolaire et autres jours sans cours se
+    règlent dans le volet (`minuteurReglages.periodes` = `{ starts, ends, off,
+    zone, vacances }`). Les vacances viennent du calendrier officiel du
+    ministère **embarqué** dans `sonneries.js` (`_VAC_OFFICIAL`, par zone,
+    jusqu'à l'été 2028) ; les jours fériés sont calculés. L'extension
+    n'interroge pas data.education.gouv.fr (règle « aucune requête vers
+    l'extérieur ») : le calendrier se rafraîchit en recopiant l'export du plan
+    de classe. Aucune zone n'est choisie par défaut : c'est à l'utilisateur de
+    la régler, et sa zone n'est pas écrite dans le dépôt.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

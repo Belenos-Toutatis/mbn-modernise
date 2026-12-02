@@ -2,7 +2,7 @@
 //
 // Le moteur de synthèse et les airs viennent de l'application « Plan de classe »
 // du même auteur (github.com/Belenos-Toutatis/plan-de-classe, licence MIT),
-// version 2.174.0, repris tels quels entre les deux repères ci-dessous : ne pas
+// version 2.175.0, repris tels quels entre les deux repères ci-dessous : ne pas
 // les retoucher ici, mais les recopier quand le plan de classe évolue. Les
 // identifiants de ce bloc sont donc ceux du plan de classe.
 // Les airs sont du domaine public (classique, traditionnel). Les thèmes de jeux
@@ -14,18 +14,50 @@
 //   mbnSonneries.arreter()
 //   mbnSonneries.periode(date)          → nom de la période de l'année en cours
 //   mbnSonneries.periodes, .fetes       → pour l'écran de réglage
+//   mbnSonneries.zones                  → [[valeur, nom], …] : zones du calendrier scolaire embarqué
+//   mbnSonneries.calendrierJusquA(zone) → dernier jour connu du calendrier de la zone ('AAAA-MM-JJ')
 //   mbnSonneries.reglerPeriodes(prefs)  → { starts: { rentree: 'jj/mm' }, ends: { … }, off: { halloween: true },
-//                                           vacances: [{ debut: 'AAAA-MM-JJ', fin: 'AAAA-MM-JJ' }] }
+//                                           zone: 'B', vacances: [{ debut: 'AAAA-MM-JJ', fin: 'AAAA-MM-JJ' }] }
 
 globalThis.mbnSonneries = (() => {
 // ======== Début du code repris du plan de classe ========
 // (Extension) Ce que le plan de classe prend dans son application : les airs en
-// ondes carrées admis par le tirage, la clé d'un jour et la liste des vacances.
+// ondes carrées admis par le tirage, et les réglages (dates, zone, vacances).
 const _TIMER_THEME_TYPES = ['tetris'];
-let _prefsSaisons = null;   // { starts, ends, off, vacances } venus des réglages de l'extension
-const _rotKey = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-const _vacList = () => ((_prefsSaisons && Array.isArray(_prefsSaisons.vacances)) ? _prefsSaisons.vacances : [])
-  .filter(v => v && /^\d{4}-\d{2}-\d{2}$/.test(v.debut || '') && /^\d{4}-\d{2}-\d{2}$/.test(v.fin || '') && v.debut <= v.fin);
+let _prefsSaisons = null;   // { starts, ends, off, zone, vacances } venus des réglages de l'extension
+function _rotDate(k) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(k || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; }
+function _rotKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+// Calendrier scolaire OFFICIEL, embarqué (l'app marche hors ligne et sa CSP ne laisse sortir que vers
+// GitHub) : jeu de données « Calendrier scolaire » du ministère (data.education.gouv.fr,
+// fr-en-calendrier-scolaire), relevé le 2026-12-03, années 2025-2026 à 2027-2028. Dates de jours de
+// VACANCES, du premier au dernier inclus (le jeu donne la reprise des cours : on garde la veille) ;
+// population « élèves », second degré pour la Polynésie. Pour la dernière année, seul le début de l'été
+// est publié : fin posée au 31 août. Demande de l'utilisateur (2026-12-03) : « les vacances devraient se
+// régler toutes seules […] juste un bouton de sélection des zones scolaires ». ⚠️ À rafraîchir quand le
+// ministère publie l'année suivante (un test échoue quand il reste moins de huit mois de calendrier).
+const _VAC_OFFICIAL = {
+  'A': [['2025-10-18', '2025-11-02', 'Toussaint'], ['2025-12-20', '2026-01-04', 'Noël'], ['2026-02-07', '2026-02-22', 'Hiver'], ['2026-04-04', '2026-04-19', 'Printemps'], ['2026-05-14', '2026-05-17', 'Ascension'], ['2026-07-04', '2026-08-31', 'Été'], ['2026-10-17', '2026-11-01', 'Toussaint'], ['2026-12-19', '2027-01-03', 'Noël'], ['2027-02-13', '2027-02-28', 'Hiver'], ['2027-04-10', '2027-04-25', 'Printemps'], ['2027-05-07', '2027-05-07', 'Ascension'], ['2027-07-03', '2027-09-01', 'Été'], ['2027-10-23', '2027-11-07', 'Toussaint'], ['2027-12-18', '2028-01-02', 'Noël'], ['2028-02-19', '2028-03-05', 'Hiver'], ['2028-04-22', '2028-05-08', 'Printemps'], ['2028-05-25', '2028-05-28', 'Ascension'], ['2028-07-04', '2028-08-31', 'Été']],
+  'B': [['2025-10-18', '2025-11-02', 'Toussaint'], ['2025-12-20', '2026-01-04', 'Noël'], ['2026-02-14', '2026-03-01', 'Hiver'], ['2026-04-11', '2026-04-26', 'Printemps'], ['2026-05-14', '2026-05-17', 'Ascension'], ['2026-07-04', '2026-08-31', 'Été'], ['2026-10-17', '2026-11-01', 'Toussaint'], ['2026-12-19', '2027-01-03', 'Noël'], ['2027-02-20', '2027-03-07', 'Hiver'], ['2027-04-17', '2027-05-02', 'Printemps'], ['2027-05-07', '2027-05-07', 'Ascension'], ['2027-07-03', '2027-09-01', 'Été'], ['2027-10-23', '2027-11-07', 'Toussaint'], ['2027-12-18', '2028-01-02', 'Noël'], ['2028-02-05', '2028-02-20', 'Hiver'], ['2028-04-08', '2028-04-23', 'Printemps'], ['2028-05-25', '2028-05-28', 'Ascension'], ['2028-07-04', '2028-08-31', 'Été']],
+  'C': [['2025-10-18', '2025-11-02', 'Toussaint'], ['2025-12-20', '2026-01-04', 'Noël'], ['2026-02-21', '2026-03-08', 'Hiver'], ['2026-04-18', '2026-05-03', 'Printemps'], ['2026-05-14', '2026-05-17', 'Ascension'], ['2026-07-04', '2026-08-31', 'Été'], ['2026-10-17', '2026-11-01', 'Toussaint'], ['2026-12-19', '2027-01-03', 'Noël'], ['2027-02-06', '2027-02-21', 'Hiver'], ['2027-04-03', '2027-04-18', 'Printemps'], ['2027-05-07', '2027-05-07', 'Ascension'], ['2027-07-03', '2027-09-01', 'Été'], ['2027-10-23', '2027-11-07', 'Toussaint'], ['2027-12-18', '2028-01-02', 'Noël'], ['2028-02-12', '2028-02-27', 'Hiver'], ['2028-04-15', '2028-05-01', 'Printemps'], ['2028-05-25', '2028-05-28', 'Ascension'], ['2028-07-04', '2028-08-31', 'Été']],
+  'Corse': [['2025-10-18', '2025-11-02', 'Toussaint'], ['2025-12-20', '2026-01-04', 'Noël'], ['2026-02-14', '2026-03-01', 'Hiver'], ['2026-04-11', '2026-04-26', 'Printemps'], ['2026-05-15', '2026-05-15', 'Ascension'], ['2026-07-04', '2026-09-02', 'Été'], ['2026-10-17', '2026-11-01', 'Toussaint'], ['2026-12-19', '2027-01-03', 'Noël'], ['2027-02-13', '2027-02-28', 'Hiver'], ['2027-04-10', '2027-04-25', 'Printemps'], ['2027-05-07', '2027-05-09', 'Ascension']],
+  'Guadeloupe': [['2025-10-17', '2025-11-01', 'Toussaint'], ['2025-12-19', '2026-01-03', 'Noël'], ['2026-02-06', '2026-02-21', 'Carnaval'], ['2026-04-01', '2026-04-18', 'Pâques'], ['2026-07-03', '2026-08-30', 'Été'], ['2026-10-16', '2026-11-01', 'Toussaint'], ['2026-12-18', '2027-01-02', 'Noël'], ['2027-02-05', '2027-02-20', 'Carnaval'], ['2027-03-24', '2027-04-10', 'Pâques']],
+  'Guyane': [['2025-10-17', '2025-11-01', 'Toussaint'], ['2025-12-19', '2026-01-03', 'Noël'], ['2026-02-06', '2026-02-21', 'Carnaval'], ['2026-03-31', '2026-04-14', 'Pâques'], ['2026-05-13', '2026-05-16', 'Ascension'], ['2026-07-03', '2026-08-30', 'Été'], ['2026-10-16', '2026-11-01', 'Toussaint'], ['2026-12-18', '2027-01-02', 'Noël'], ['2027-02-05', '2027-02-16', 'Carnaval'], ['2027-03-24', '2027-04-10', 'Pâques'], ['2027-04-28', '2027-05-08', 'Ascension']],
+  'Martinique': [['2025-10-17', '2025-11-01', 'Toussaint'], ['2025-12-19', '2026-01-03', 'Noël'], ['2026-02-06', '2026-02-21', 'Carnaval'], ['2026-04-01', '2026-04-18', 'Pâques'], ['2026-05-13', '2026-05-16', 'Ascension'], ['2026-07-03', '2026-08-30', 'Été'], ['2026-10-19', '2026-11-01', 'Toussaint'], ['2026-12-18', '2027-01-02', 'Noël'], ['2027-02-05', '2027-02-20', 'Carnaval'], ['2027-03-23', '2027-03-30', 'Pâques'], ['2027-05-05', '2027-05-08', 'Ascension']],
+  'Mayotte': [['2025-10-11', '2025-10-26', 'Toussaint'], ['2025-12-13', '2026-01-11', 'Noël'], ['2026-02-28', '2026-03-08', 'Carnaval'], ['2026-04-30', '2026-05-17', 'Printemps'], ['2026-07-04', '2026-08-23', 'Été'], ['2026-10-10', '2026-10-25', 'Toussaint'], ['2026-12-12', '2027-01-10', 'Noël'], ['2027-02-20', '2027-03-07', 'Carnaval'], ['2027-04-30', '2027-05-17', 'Printemps'], ['2027-07-10', '2027-08-22', 'Été'], ['2027-10-09', '2027-10-24', 'Toussaint'], ['2027-12-11', '2028-01-09', 'Noël'], ['2028-02-19', '2028-03-05', 'Carnaval'], ['2028-04-29', '2028-05-14', 'Printemps'], ['2028-07-08', '2028-08-20', 'Été']],
+  'Polynésie': [['2025-09-12', '2025-09-20', 'Septembre'], ['2025-10-24', '2025-11-08', 'Novembre'], ['2025-12-12', '2026-01-10', 'Noël'], ['2026-02-13', '2026-02-21', 'Février'], ['2026-03-27', '2026-04-11', 'Pâques'], ['2026-05-22', '2026-05-30', 'Mai'], ['2026-07-03', '2026-08-09', 'Été'], ['2026-09-11', '2026-09-19', 'Septembre'], ['2026-10-23', '2026-11-07', 'Novembre'], ['2026-12-11', '2027-01-09', 'Noël'], ['2027-02-12', '2027-02-20', 'Février'], ['2027-03-26', '2027-04-10', 'Pâques'], ['2027-05-14', '2027-05-22', 'Mai'], ['2027-07-02', '2027-08-22', 'Été'], ['2027-09-24', '2027-10-02', 'Septembre'], ['2027-11-05', '2027-11-13', 'Novembre'], ['2027-12-17', '2028-01-15', 'Noël'], ['2028-02-18', '2028-03-04', 'Février'], ['2028-04-07', '2028-04-16', 'Pâques'], ['2028-05-19', '2028-05-27', 'Mai'], ['2028-07-07', '2028-08-20', 'Été']],
+  'Réunion': [['2025-10-11', '2025-10-26', 'Vacances après 1ère période'], ['2025-12-19', '2026-01-20', 'Été austral'], ['2026-02-28', '2026-03-15', 'Vacances après 3ème période'], ['2026-05-02', '2026-05-17', 'Vacances après 4ème période'], ['2026-07-04', '2026-08-17', 'Hiver austral'], ['2026-10-10', '2026-10-25', 'Vacances après 1ère période'], ['2026-12-19', '2027-01-31', 'Été austral'], ['2027-03-16', '2027-03-29', 'Vacances après 3ème période'], ['2027-05-05', '2027-05-18', 'Vacances après 4ème période'], ['2027-07-03', '2027-08-31', 'Hiver austral']],
+  'SPM': [['2025-10-20', '2025-11-01', 'Toussaint'], ['2025-12-18', '2026-01-03', 'Noël'], ['2026-02-12', '2026-02-28', 'Hiver'], ['2026-04-09', '2026-04-25', 'Printemps'], ['2026-05-12', '2026-05-16', 'Ascension'], ['2026-07-01', '2026-08-31', 'Été'], ['2026-10-19', '2026-10-31', 'Toussaint'], ['2026-12-17', '2027-01-02', 'Noël'], ['2027-02-18', '2027-03-06', 'Hiver'], ['2027-04-15', '2027-05-01', 'Printemps'], ['2027-05-04', '2027-05-08', 'Ascension'], ['2027-06-30', '2027-08-31', 'Été']],
+};
+const _VAC_ZONES = [['A', 'Zone A'], ['B', 'Zone B'], ['C', 'Zone C'], ['Corse', 'Corse'], ['Guadeloupe', 'Guadeloupe'], ['Guyane', 'Guyane'],
+  ['Martinique', 'Martinique'], ['Mayotte', 'Mayotte'], ['Polynésie', 'Polynésie française'], ['Réunion', 'La Réunion'], ['SPM', 'Saint-Pierre-et-Miquelon']];
+function _vacOfficial(z) { return (Object.prototype.hasOwnProperty.call(_VAC_OFFICIAL, z) ? _VAC_OFFICIAL[z] : []).map(([debut, fin, nom]) => ({ debut, fin, nom, officiel: true })); }
+// (Extension) Vacances de l'établissement : celles de la zone choisie (calendrier officiel embarqué)
+// et les autres jours sans cours saisis à la main.
+function _vacList() {
+  const p = _prefsSaisons || {};
+  const manuelles = (Array.isArray(p.vacances) ? p.vacances : []).filter(v => v && _rotDate(v.debut) && _rotDate(v.fin) && v.debut <= v.fin);
+  return [..._vacOfficial(typeof p.zone === 'string' ? p.zone : ''), ...manuelles].sort((a, b) => a.debut.localeCompare(b.debut));
+}
 const _NOTE_HZ = {
   'C3':130.81,'C#3':138.59,'D3':146.83,'D#3':155.56,'E3':164.81,'F3':174.61,'F#3':185.00,'G3':196.00,'G#3':207.65,'A3':220.00,'A#3':233.08,'B3':246.94,
   'C4':261.63,'C#4':277.18,'D4':293.66,'D#4':311.13,'E4':329.63,'F4':349.23,'F#4':369.99,'G4':392.00,'G#4':415.30,'A4':440.00,'A#4':466.16,'B4':493.88,
@@ -1039,12 +1071,19 @@ function _sndSeasonPrefs() {
   for (const P of [..._SND_SEASONS, ..._SND_FEASTS]) off[P.k] = !!(p && p.off && p.off[P.k]);
   return { starts, ends, off };
 }
-// Jours de classe : du lundi au vendredi, hors vacances de l'établissement (S.vacances, les mêmes que
-// pour le ⤵ décalage des places). Demande de l'utilisateur (2026-12-02) : une période qui tombe presque
+// Jours de classe : du lundi au vendredi, hors jours fériés et vacances de l'établissement (_vacList : zone
+// officielle + saisies à la main, les mêmes que pour le ⤵ décalage des places). Demande de l'utilisateur (2026-12-02) : une période qui tombe presque
 // entièrement pendant les vacances (Halloween et la Toussaint) doit pouvoir être entendue en classe.
+// Jours fériés (métropole) : fixes, plus lundi de Pâques, Ascension et lundi de Pentecôte.
+function _frHoliday(d) {
+  const md = (d.getMonth() + 1) * 100 + d.getDate();
+  if ([101, 501, 508, 714, 815, 1101, 1111, 1225].includes(md)) return true;
+  const E = _sndEaster(d.getFullYear()), n = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - E) / 864e5);
+  return n === 1 || n === 39 || n === 50;
+}
 function _sndSchoolDay(d, vac) {
   const w = d.getDay();
-  if (w === 0 || w === 6) return false;
+  if (w === 0 || w === 6 || _frHoliday(d)) return false;
   const k = _rotKey(d);
   return !vac.some(v => k >= v.debut && k <= v.fin);
 }
@@ -1202,6 +1241,8 @@ const _SND_LONG_TYPES = new Set(['westminster', 'noel-random', ..._SND_NOEL_TYPE
     periode: (date) => String((_sndSeasonOf(date || new Date()) || {}).label || '').replace(/ \(.*\)$/, ''),
     periodes: _SND_SEASONS.map((s) => ({ cle: s.k, nom: s.label, debut: s.start, fin: s.end })),
     fetes: _SND_FEASTS.map((f) => ({ cle: f.k, nom: f.label })),
+    zones: _VAC_ZONES.map(([valeur, nom]) => [valeur, nom]),
+    calendrierJusquA: (zone) => { const liste = Object.prototype.hasOwnProperty.call(_VAC_OFFICIAL, zone) ? _VAC_OFFICIAL[zone] : []; return liste.length ? liste[liste.length - 1][1] : ''; },
     reglerPeriodes: (prefs) => { _prefsSaisons = prefs && typeof prefs === 'object' ? prefs : null; },
   };
 })();
