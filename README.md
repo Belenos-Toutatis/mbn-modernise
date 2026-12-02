@@ -26,6 +26,7 @@ téléchargement d'une nouvelle version n'a lieu que si vous le demandez.
 | Cahier de textes, copie vers d'autres séances | page lisible et recentrée, « tout cocher », clic dans le champ pour choisir la séance, fenêtre de choix agrandie, compteur sur cinq séances |
 | Cahier de textes, réservation de ressources | ressources regroupées par type, ajoutées ou retirées d'un clic, filtre |
 | Réservation de ressources, liste | lignes compactes, noms affichés en entier, boutons « consulter » et « réserver », familles dépliées mémorisées, tout déplier d'un clic |
+| Cahier de textes, vue semaine | vos ressources réservées (tablettes, salles…) rappelées par une étiquette sur la séance du même créneau, relues dans les plannings de réservation que vous avez déjà ouverts ; l'étiquette mène au planning |
 | Réservation de ressources, planning et formulaire | clic dans toute la case libre, vos réservations cernées d'un liseré (couleur d'origine gardée, plus intense), week-end vide masqué ; date de fin qui suit la date de début, heures choisies sur des molettes à faire défiler, durées toutes faites, Ctrl+S pour valider |
 | Cahier de textes, vues en liste | séances en cartes, raccourcis de période, filtre instantané par classe et par texte, critères mémorisés, index par mois |
 | Évaluations, relevés de notes, appréciations et conseils de classe, listes | filtres et tri mémorisés, lignes colorées par classe, titres affichés en entier ; heure de diffusion des résultats choisie sur des molettes à faire défiler, calendriers de choix de la date et de la séance plus lisibles, ainsi que la petite fenêtre de choix entre plusieurs séances d'un même jour |
@@ -122,7 +123,9 @@ Désactivée tant que vous ne l'avez pas configurée : bouton « Configurer… �
 
 La même fenêtre contient un bouton « Capturer cette page ». Il relève la mise en
 page de l'onglet affiché (balises, classes, positions, couleurs) **sans aucun
-texte de la page** : chaque texte est remplacé par sa longueur. Le résultat reste
+texte de la page** : chaque texte est remplacé par sa longueur. D'un lien, il ne
+garde que la forme de l'adresse (nom des paramètres, gabarit `99/99/9999` d'une
+date ou d'un numéro), jamais sa valeur. Le résultat reste
 sur votre ordinateur ; relisez-le avant de le transmettre.
 
 ## Organisation du code
@@ -142,6 +145,7 @@ sur votre ordinateur ; relisez-le avant de le transmettre.
 | `apercu-pdf.*`, `content.js` | aperçus PDF |
 | `agenda.*`, `cahier-*.js`, `cahier-liste.css`, `seance.*`, `copier-vers.*`, `ressources.*` | cahier de textes |
 | `reservations.*`, `planning-resa.js`, `saisie-resa.js` | réservation de ressources : liste, planning, formulaire |
+| `agenda-resa.js` | cahier de textes, vue semaine : vos ressources réservées rappelées sur chaque séance |
 | `roue-heure.*`, `heures-anciennes.js` | sélecteur d'heure à molettes, et son branchement sur les champs d'heure des anciennes pages |
 | `pont.js` | règle les sélecteurs de date et d'heure de MBN (seul script exécuté dans le contexte de la page) |
 | `devoirs.*`, `calendriers.css` | listes des évaluations, des relevés de notes, des appréciations et des conseils de classe ; calendriers de choix d'une date et d'une séance |

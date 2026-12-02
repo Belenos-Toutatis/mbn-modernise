@@ -126,10 +126,29 @@ d'établissement ou de classe réelle, ni une capture.
   côtés). Le volet signale, il ne modifie ni l'article ni ses fichiers ; ses
   champs de seuil (`articleSeuils`) ne doivent pas être vus par MBN comme une
   modification de l'article.
+- Réservations rappelées sur les séances (`agenda-resa.js`, demande du
+  2026-12-02) : à l'affichage de la vue semaine du cahier de textes, lecture
+  seule des plannings de réservation de la semaine affichée, une requête par
+  planning. Les adresses ne sont jamais écrites dans le code (elles portent
+  des numéros de ressources propres à l'établissement) : `planning-resa.js`
+  retient, dans `resaPlannings` (stockage local), le lien « semaine suivante »
+  de chaque planning ouvert, forme `…/sg.do?PROC=GRR&DATECOURANTE=…&TYPEVUE=
+  hebdomadaire&FILTREMETIER=…` ; seul `DATECOURANTE` est remplacé (lundi de la
+  semaine à minuit, heure locale, en millisecondes). Sur un planning, la
+  couleur d'un bloc désigne la ressource, son titre est celui de la
+  réservation. Seules les réservations de l'utilisateur sont gardées, en
+  mémoire, quelques minutes ; `globalThis.mbnResa` (défini par
+  `planning-resa.js`) porte la reconnaissance de son nom. Une séance est
+  située par l'en-tête de sa colonne (« 7 décembre ») et par ses lignes de
+  grille (cinq minutes chacune).
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…
   en majuscules).
+- La capture décrit aussi les liens (`lien[forme]`) : hébergement, profondeur,
+  page de service, nom des paramètres ; une valeur faite de chiffres et de
+  séparateurs (date, heure, numéro) n'apparaît que par son gabarit
+  (`99/99/9999`), toute autre par sa longueur.
 - `mise-a-jour.js` écrit dans le dossier de l'extension : il doit toujours
   vérifier que le dossier choisi et l'archive contiennent bien cette extension
   (même `name` dans `manifest.json`), ne rien supprimer, et écrire

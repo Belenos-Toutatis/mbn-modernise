@@ -191,3 +191,45 @@ html.mbn-moderne .scheduler > .window--panel .empty-state__title {
   color: #7b8794;
   text-align: left !important;
 }
+
+/* Vos ressources réservées, rappelées sur la séance (agenda-resa.js) */
+.mbn-resa-seance {
+  display: none;
+}
+html.mbn-moderne .scheduler__card .mbn-resa-seance {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-top: 3px;
+}
+html.mbn-moderne .scheduler__card a.mbn-resa-etiquette {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 100%;
+  padding: 0 6px 0 4px;
+  overflow: hidden;
+  border: 1px solid rgba(16, 21, 28, .35);
+  border-radius: 9px;
+  background: #fff !important;
+  color: #10151c !important;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+html.mbn-moderne .scheduler__card a.mbn-resa-etiquette:hover {
+  border-color: #10151c;
+  text-decoration: underline;
+}
+html.mbn-moderne .scheduler__card .mbn-resa-pastille {
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  border: 1px solid rgba(16, 21, 28, .5);
+  border-radius: 50%;
+  background: #8a94a0;
+}

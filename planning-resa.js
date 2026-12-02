@@ -2,18 +2,13 @@
 //  - repère la page (pour reservations.css) : un clic n'importe où dans une
 //    case libre ouvre la réservation, plus seulement le petit « + » ;
 //  - cerne vos propres réservations d'un liseré et donne à chacune une infobulle complète ;
-//  - masque le week-end quand il est vide (bouton pour le réafficher).
+//  - masque le week-end quand il est vide (bouton pour le réafficher) ;
+//  - retient l'adresse du planning, pour que le cahier de textes puisse montrer
+//    vos réservations sur vos séances (agenda-resa.js).
 
 (() => {
-  const grille = document.getElementById('vue_hebdomadaire');
-  const calque = document.getElementById('evenements');
-  const principal = grille && calque && grille.closest('main');
-  if (!principal) return;
-  principal.classList.add('mbn-planning-resa');
-
   const propre = (t) => (t || '').replace(/\s+/g, ' ').trim();
-  const plat = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const blocs = [...calque.querySelectorAll('.bloc_evenement')];
+  const plat = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   // ---- Vos réservations ----
   // Le nom affiché dans le menu est comparé à celui porté par chaque réservation.
@@ -26,6 +21,34 @@
     const communs = siens.filter((m) => mesMots.has(m)).length;
     return communs === siens.length || communs >= 2;
   };
+  // Partagé avec agenda-resa.js, qui relit ces plannings depuis le cahier de textes.
+  globalThis.mbnResa = { propre, plat, estAMoi };
+
+  const grille = document.getElementById('vue_hebdomadaire');
+  const calque = document.getElementById('evenements');
+  const principal = grille && calque && grille.closest('main');
+  if (!principal) return;
+  principal.classList.add('mbn-planning-resa');
+  const blocs = [...calque.querySelectorAll('.bloc_evenement')];
+
+  // ---- Mémoire des plannings visités ----
+  // L'adresse d'une autre semaine est celle du lien « semaine suivante » de
+  // MBN, où seule la date change. On la retient (sur cet ordinateur seulement)
+  // pour que agenda-resa.js puisse relire ce planning : aucune adresse devinée.
+  const fleche = principal.querySelector('.navigation_agenda a .icon--greater-than-primary');
+  const lien = fleche && fleche.closest('a');
+  try {
+    const u = new URL(lien ? lien.getAttribute('href') : location.href, location.href);
+    if (u.origin === location.origin && /^\d{10,14}$/.test(u.searchParams.get('DATECOURANTE') || '')) {
+      const titre = propre((principal.querySelector('h1.content-toolbar__title') || {}).textContent).slice(0, 60);
+      chrome.storage.local.get({ resaPlannings: {} }).then(({ resaPlannings }) => {
+        resaPlannings[u.origin + u.pathname] = { origine: u.origin, chemin: u.pathname, requete: u.search, titre, vu: Date.now() };
+        const cles = Object.keys(resaPlannings).sort((x, y) => resaPlannings[y].vu - resaPlannings[x].vu);
+        for (const cle of cles.slice(12)) delete resaPlannings[cle];
+        chrome.storage.local.set({ resaPlannings });
+      });
+    }
+  } catch { /* lien illisible : rien à retenir */ }
 
   // ---- Infobulles ----
   let miennes = 0;
