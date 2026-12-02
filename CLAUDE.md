@@ -140,7 +140,11 @@ d'établissement ou de classe réelle, ni une capture.
   mémoire, quelques minutes ; `globalThis.mbnResa` (défini par
   `planning-resa.js`) porte la reconnaissance de son nom. Une séance est
   située par l'en-tête de sa colonne (« 7 décembre ») et par ses lignes de
-  grille (cinq minutes chacune).
+  grille (cinq minutes chacune). Les étiquettes de gauche de la grille sont
+  des noms de créneaux (« M1 », « S2 »), pas des heures : le début de la
+  grille est donc déduit (texte caché d'une séance s'il est cohérent, sinon
+  début qui fait coïncider le plus de réservations avec une séance, sinon
+  8 h), jamais lu dans ces étiquettes.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

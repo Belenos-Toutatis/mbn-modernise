@@ -34,14 +34,38 @@
     return d;
   };
 
-  // Heure de début de la grille, lue sur la première étiquette d'heure ;
-  // chaque ligne de la grille de MBN vaut cinq minutes.
-  const debutGrille = () => {
+  // Heure de début de la grille. Chaque ligne de la grille de MBN vaut cinq
+  // minutes, mais les étiquettes de gauche peuvent être des noms de créneaux
+  // (« M1 », « S2 ») et non des heures. On la cherche donc, dans l'ordre :
+  //  1. dans le texte caché d'une séance, s'il donne deux heures dont l'écart
+  //     correspond bien à la hauteur de la séance ;
+  //  2. dans les étiquettes, si ce sont des heures ;
+  //  3. en retenant le début qui fait coïncider exactement le plus de vos
+  //     réservations avec une séance (une réservation faite depuis une séance
+  //     en reprend les horaires) ; à défaut, 8 h.
+  const HEURES = /(\d{1,2})\s*[h:]\s*(\d{2})\D+?(\d{1,2})\s*[h:]\s*(\d{2})/;
+  const debutGrille = (seances, reservations) => {
+    for (const s of seances) {
+      const m = HEURES.exec((s.carte.querySelector('.scheduler__card-link .screen-reader-text') || {}).textContent || '');
+      if (!m) continue;
+      const debut = Number(m[1]) * 60 + Number(m[2]);
+      const fin = Number(m[3]) * 60 + Number(m[4]);
+      if (fin - debut === (s.f - s.d) * 5) return debut - (s.d - 1) * 5;
+    }
     for (const el of grille.querySelectorAll('.scheduler__slots .scheduler__time')) {
-      const m = /(\d{1,2})(?:\D+(\d{2}))?/.exec(el.textContent);
+      const m = /^\s*(\d{1,2})\s*(?:h|:)\s*(\d{2})?\s*$/i.exec(el.textContent);
       if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
     }
-    return 8 * 60;
+    let meilleur = 8 * 60;
+    let record = 0;
+    for (let depart = 6 * 60; depart <= 10 * 60; depart += 5) {
+      let exactes = 0;
+      for (const r of reservations) {
+        if (seances.some((s) => s.date.getTime() === r.date && depart + (s.d - 1) * 5 === r.debut && depart + (s.f - 1) * 5 === r.fin)) exactes += 1;
+      }
+      if (exactes > record) { record = exactes; meilleur = depart; }
+    }
+    return meilleur;
   };
 
   // ---- Lecture d'un planning pour une semaine (gardée quelques minutes) ----
@@ -126,8 +150,7 @@
     const plannings = Object.values(resaPlannings).filter((p) => p && p.origine === location.origin && p.chemin && p.requete);
     if (!plannings.length) return;
 
-    const depart = debutGrille();
-    const seances = []; // { carte, date, debut, fin }
+    const seances = []; // { carte, date, d, f } puis debut, fin
     for (const jour of grille.querySelectorAll('.js-scheduler__day')) {
       const date = lireDate((jour.querySelector('.js-scheduler__header-date') || {}).textContent);
       if (!date) continue;
@@ -135,7 +158,7 @@
         const d = parseInt(carte.style.gridRowStart, 10);
         const f = parseInt(carte.style.gridRowEnd, 10);
         if (!(d >= 1 && f > d)) continue;
-        seances.push({ carte, date, debut: depart + (d - 1) * 5, fin: depart + (f - 1) * 5 });
+        seances.push({ carte, date, d, f });
       }
     }
     if (!seances.length) return;
@@ -146,25 +169,31 @@
     const resultats = (await Promise.all(lectures)).filter(Boolean);
     if (ceTour !== tour) return; // la semaine a changé entre-temps
 
-    const parCarte = new Map(seances.map((s) => [s.carte, []]));
+    const reservations = [];
     for (const { titre, adresse, miennes, lundi } of resultats) {
       for (const r of miennes) {
-        const jour = new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime();
-        // Séance du même jour qui recouvre le mieux la réservation (au moins la moitié).
-        let meilleure = null;
-        let record = 0;
-        for (const s of seances) {
-          if (s.date.getTime() !== jour) continue;
-          const commun = Math.min(s.fin, r.fin) - Math.max(s.debut, r.debut);
-          const part = commun / Math.min(s.fin - s.debut, r.fin - r.debut);
-          if (part >= 0.5 && commun > record) { record = commun; meilleure = s; }
-        }
-        if (!meilleure) continue;
-        const groupes = parCarte.get(meilleure.carte);
-        let groupe = groupes.find((g) => g.adresse === adresse);
-        if (!groupe) groupes.push(groupe = { titre, adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [] });
-        groupe.couleurs.push(r.couleur);
+        reservations.push({ ...r, titre, adresse, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
       }
+    }
+    const depart = debutGrille(seances, reservations);
+    for (const s of seances) { s.debut = depart + (s.d - 1) * 5; s.fin = depart + (s.f - 1) * 5; }
+
+    const parCarte = new Map(seances.map((s) => [s.carte, []]));
+    for (const r of reservations) {
+      // Séance du même jour qui recouvre le mieux la réservation (au moins la moitié).
+      let meilleure = null;
+      let record = 0;
+      for (const s of seances) {
+        if (s.date.getTime() !== r.date) continue;
+        const commun = Math.min(s.fin, r.fin) - Math.max(s.debut, r.debut);
+        const part = commun / Math.min(s.fin - s.debut, r.fin - r.debut);
+        if (part >= 0.5 && commun > record) { record = commun; meilleure = s; }
+      }
+      if (!meilleure) continue;
+      const groupes = parCarte.get(meilleure.carte);
+      let groupe = groupes.find((g) => g.adresse === r.adresse);
+      if (!groupe) groupes.push(groupe = { titre: r.titre, adresse: r.adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [] });
+      groupe.couleurs.push(r.couleur);
     }
     for (const [carte, groupes] of parCarte) poser(carte, groupes);
   };
