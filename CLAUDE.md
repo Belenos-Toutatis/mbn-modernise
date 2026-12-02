@@ -145,6 +145,16 @@ d'établissement ou de classe réelle, ni une capture.
   grille est donc déduit (texte caché d'une séance s'il est cohérent, sinon
   début qui fait coïncider le plus de réservations avec une séance, sinon
   8 h), jamais lu dans ces étiquettes.
+  Nom des ressources (demande du 2026-12-02) : rien dans la page ne relie la
+  couleur d'un bloc au nom de la ressource. Le volet « Matériels » du planning
+  (`#selecteur_agenda_simple input.js-select-rubrique`, valeur `R@numéro`,
+  libellé par `label[for]`) donne les ressources, et `FILTREMETIER` est la
+  suite des `[valeur]` cochées. `agenda-resa.js` relit donc le planning avec
+  une seule ressource à la fois, seulement pour une semaine où l'utilisateur
+  a une réservation dont la couleur est inconnue, puis redemande le filtre
+  d'origine. La correspondance couleur → nom n'est retenue
+  (`resaPlannings[…].couleurs`) que si elle est sans ambiguïté ; sinon les
+  noms sont ceux trouvés créneau par créneau.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

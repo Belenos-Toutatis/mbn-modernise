@@ -5,7 +5,7 @@
 // semaine affichée, le script relit donc les plannings de réservation que vous
 // avez déjà ouverts (planning-resa.js en retient l'adresse), n'en garde que vos
 // réservations et pose une étiquette sur la séance du même créneau. L'étiquette
-// mène au planning. Lecture seule : rien n'est réservé, modifié ni enregistré,
+// mène au planning et son infobulle nomme chaque ressource réservée. Lecture seule : rien n'est réservé, modifié ni enregistré,
 // et les réservations des collègues ne sont pas conservées.
 
 (() => {
@@ -71,13 +71,15 @@
   // ---- Lecture d'un planning pour une semaine (gardée quelques minutes) ----
   const DUREE = 3 * 60 * 1000;
   const lus = new Map(); // adresse → { quand, promesse }
-  const lirePlanning = (planning, lundi) => {
-    let u;
+  const adresseDe = (planning, lundi) => {
     try {
-      u = new URL(planning.chemin + planning.requete, location.origin);
-    } catch { return Promise.resolve(null); }
-    if (!u.searchParams.has('DATECOURANTE')) return Promise.resolve(null);
-    u.searchParams.set('DATECOURANTE', String(lundi.getTime()));
+      const u = new URL(planning.chemin + planning.requete, location.origin);
+      if (!u.searchParams.has('DATECOURANTE')) return null;
+      u.searchParams.set('DATECOURANTE', String(lundi.getTime()));
+      return u;
+    } catch { return null; }
+  };
+  const lire = (u, lundi) => {
     const connu = lus.get(u.href);
     if (connu && Date.now() - connu.quand < DUREE) return connu.promesse;
     const promesse = (async () => {
@@ -89,30 +91,110 @@
       if (!jour || Number(jour[0]) !== lundi.getDate()) return null;
       const colonnes = [...page.querySelectorAll('table.evenements tr > td.colonne_journee')];
       const miennes = [];
+      const blocs = []; // toutes les réservations, sans leur auteur : créneau et couleur
       colonnes.forEach((colonne, i) => {
         for (const bloc of colonne.querySelectorAll('.bloc_evenement')) {
-          if (!estAMoi(propre((bloc.querySelector('.personne') || {}).textContent))) continue;
           const h = /(\d{1,2})\s*[:h]\s*(\d{2})\s*[-–]\s*(\d{1,2})\s*[:h]\s*(\d{2})/.exec((bloc.querySelector('.heure_precise') || {}).textContent || '');
           if (!h) continue;
           const couleur = (bloc.style.backgroundColor || '').trim();
-          miennes.push({
+          const r = {
             jour: i,
             debut: Number(h[1]) * 60 + Number(h[2]),
             fin: Number(h[3]) * 60 + Number(h[4]),
             couleur: COULEUR.test(couleur) ? couleur : '',
-          });
+          };
+          blocs.push(r);
+          if (estAMoi(propre((bloc.querySelector('.personne') || {}).textContent))) miennes.push({ ...r });
         }
       });
-      const titre = propre((page.querySelector('h1.content-toolbar__title') || {}).textContent).slice(0, 60) || planning.titre || 'Réservation';
-      return { titre, adresse: u.href, miennes };
+      // Ressources du planning : les cases à cocher du volet de MBN (valeur « R@numéro »).
+      const ressources = [...page.querySelectorAll('#selecteur_agenda_simple input.js-select-rubrique')].map((caseACocher) => {
+        const libelle = caseACocher.id && page.querySelector(`label[for="${CSS.escape(caseACocher.id)}"]`);
+        return { valeur: caseACocher.value, nom: propre((libelle || {}).textContent).slice(0, 90) };
+      }).filter((r) => /^[A-Z]@\d{1,9}$/.test(r.valeur) && r.nom);
+      const titre = propre((page.querySelector('h1.content-toolbar__title') || {}).textContent).slice(0, 60);
+      return { titre, adresse: u.href, miennes, blocs, ressources };
     })().catch(() => null);
     lus.set(u.href, { quand: Date.now(), promesse });
     return promesse;
   };
+  const lirePlanning = async (planning, lundi) => {
+    const u = adresseDe(planning, lundi);
+    const r = u && await lire(u, lundi);
+    return r && { ...r, titre: r.titre || planning.titre || 'Réservation' };
+  };
+
+  // ---- Nom de chaque ressource réservée ----
+  // Sur le planning, une réservation ne désigne sa ressource que par sa
+  // couleur, et rien dans la page ne relie couleur et nom. On relit donc le
+  // planning ressource par ressource, comme le fait le volet de MBN quand on
+  // n'y coche qu'une case (FILTREMETIER=[valeur de la case]) : la ressource
+  // qui porte une de vos réservations sur un créneau y est réservée. Quand
+  // les couleurs se révèlent propres à chaque ressource, la correspondance
+  // est retenue (resaPlannings[…].couleurs) et ces relectures ne sont plus
+  // nécessaires. La dernière requête rétablit le filtre d'origine, au cas où
+  // MBN retiendrait le dernier filtre demandé.
+  const memeCreneau = (x, y) => x.jour === y.jour && x.debut === y.debut && x.fin === y.fin;
+  const nommer = async (cle, planning, lundi, resultat) => {
+    const connues = { ...(planning.couleurs || {}) }; // couleur → nom
+    const { ressources, miennes } = resultat;
+    if (ressources.length === 1) { for (const r of miennes) r.noms = [ressources[0].nom]; return; }
+    for (const r of miennes) if (connues[r.couleur]) r.noms = [connues[r.couleur]];
+    const inconnues = miennes.filter((r) => !r.noms);
+    for (const r of inconnues) delete r.candidats;
+    if (!inconnues.length || ressources.length < 2 || ressources.length > 24) return;
+    const base = adresseDe(planning, lundi);
+    if (!base) return;
+    const dejaNommees = new Set(Object.values(connues));
+    const aLire = ressources.filter((x) => !dejaNommees.has(x.nom));
+    const vues = {}; // couleur → noms des ressources vues seules sous cette couleur
+    for (let i = 0; i < aLire.length; i += 4) {
+      await Promise.all(aLire.slice(i, i + 4).map(async (ressource) => {
+        const u = new URL(base.href);
+        u.searchParams.set('FILTREMETIER', `[${ressource.valeur}]`);
+        const seule = await lire(u, lundi);
+        if (!seule) return;
+        for (const r of inconnues) {
+          if (seule.miennes.some((m) => memeCreneau(m, r))) (r.candidats = r.candidats || []).push(ressource.nom);
+        }
+        // Couleur propre à la ressource : une seule couleur, et chacune de ses
+        // réservations se retrouve à l'identique dans le planning complet.
+        const couleurs = [...new Set(seule.blocs.map((x) => x.couleur))];
+        if (couleurs.length === 1 && couleurs[0] && seule.blocs.every((x) => resultat.blocs.some((y) => memeCreneau(x, y) && y.couleur === x.couleur))) {
+          (vues[couleurs[0]] = vues[couleurs[0]] || new Set()).add(ressource.nom);
+        }
+      }));
+    }
+    if (aLire.length) fetch(base.href, { credentials: 'include' }).catch(() => {}); // filtre d'origine rétabli
+    // La correspondance n'est retenue que si elle est sans ambiguïté : une
+    // seule ressource par couleur, une seule couleur par ressource, et en
+    // accord avec les créneaux. Sinon les couleurs dépendent du filtre, et
+    // l'on s'en tient aux ressources trouvées créneau par créneau.
+    let apprises = {};
+    for (const [couleur, noms] of Object.entries(vues)) if (noms.size === 1) apprises[couleur] = [...noms][0];
+    const nomsAppris = Object.values(apprises);
+    const sure = Object.values(vues).every((noms) => noms.size === 1) &&
+      new Set(nomsAppris).size === nomsAppris.length &&
+      nomsAppris.every((nom) => !dejaNommees.has(nom)) &&
+      inconnues.every((r) => !apprises[r.couleur] || (r.candidats || []).includes(apprises[r.couleur]));
+    if (!sure) apprises = {};
+    for (const r of inconnues) {
+      if (apprises[r.couleur]) r.noms = [apprises[r.couleur]];
+      else if (r.candidats) r.noms = r.candidats;
+    }
+    if (Object.keys(apprises).length) {
+      const { resaPlannings } = await chrome.storage.local.get({ resaPlannings: {} });
+      if (resaPlannings[cle]) {
+        resaPlannings[cle].couleurs = { ...(resaPlannings[cle].couleurs || {}), ...apprises };
+        planning.couleurs = resaPlannings[cle].couleurs;
+        await chrome.storage.local.set({ resaPlannings });
+      }
+    }
+  };
 
   // ---- Étiquettes ----
   const poser = (carte, groupes) => {
-    const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}`).join('§');
+    const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}|${g.noms.join(';')}`).join('§');
     const ancienne = carte.querySelector(':scope .mbn-resa-seance');
     if ((ancienne ? ancienne.dataset.signature : '') === signature) return;
     if (ancienne) ancienne.remove();
@@ -125,7 +207,9 @@
       lien.className = 'mbn-resa-etiquette';
       lien.href = g.adresse;
       const nombre = g.couleurs.length;
-      lien.title = `Réservé : ${g.titre}${nombre > 1 ? ` (${nombre})` : ''}, ${g.heures}\nOuvrir le planning`;
+      lien.title = g.noms.length
+        ? `Réservé, ${g.heures} :\n${g.noms.map((n) => `• ${n}`).join('\n')}\nOuvrir le planning`
+        : `Réservé : ${g.titre}${nombre > 1 ? ` (${nombre})` : ''}, ${g.heures}\nOuvrir le planning`;
       for (const couleur of g.couleurs) {
         const pastille = document.createElement('span');
         pastille.className = 'mbn-resa-pastille';
@@ -147,7 +231,9 @@
     const cartes = [...grille.querySelectorAll('.scheduler__card')];
     if (!moderne()) { cartes.forEach((c) => poser(c, [])); return; }
     const { resaPlannings } = await chrome.storage.local.get({ resaPlannings: {} });
-    const plannings = Object.values(resaPlannings).filter((p) => p && p.origine === location.origin && p.chemin && p.requete);
+    const plannings = Object.entries(resaPlannings)
+      .filter(([, p]) => p && p.origine === location.origin && p.chemin && p.requete)
+      .map(([cle, p]) => ({ cle, p }));
     if (!plannings.length) return;
 
     const seances = []; // { carte, date, d, f } puis debut, fin
@@ -165,19 +251,20 @@
 
     const lundis = [...new Set(seances.map((s) => lundiDe(s.date).getTime()))].map((t) => new Date(t));
     const lectures = [];
-    for (const lundi of lundis) for (const p of plannings) lectures.push(lirePlanning(p, lundi).then((r) => r && { ...r, lundi }));
+    for (const lundi of lundis) for (const { cle, p } of plannings) lectures.push(lirePlanning(p, lundi).then((r) => r && { ...r, lundi, cle, planning: p }));
     const resultats = (await Promise.all(lectures)).filter(Boolean);
     if (ceTour !== tour) return; // la semaine a changé entre-temps
 
     const reservations = [];
     for (const { titre, adresse, miennes, lundi } of resultats) {
       for (const r of miennes) {
-        reservations.push({ ...r, titre, adresse, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
+        reservations.push({ source: r, titre, adresse, jour: r.jour, debut: r.debut, fin: r.fin, couleur: r.couleur, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
       }
     }
     const depart = debutGrille(seances, reservations);
     for (const s of seances) { s.debut = depart + (s.d - 1) * 5; s.fin = depart + (s.f - 1) * 5; }
 
+    const grouper = () => {
     const parCarte = new Map(seances.map((s) => [s.carte, []]));
     for (const r of reservations) {
       // Séance du même jour qui recouvre le mieux la réservation (au moins la moitié).
@@ -192,10 +279,19 @@
       if (!meilleure) continue;
       const groupes = parCarte.get(meilleure.carte);
       let groupe = groupes.find((g) => g.adresse === r.adresse);
-      if (!groupe) groupes.push(groupe = { titre: r.titre, adresse: r.adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [] });
+      if (!groupe) groupes.push(groupe = { titre: r.titre, adresse: r.adresse, heures: `${heure(r.debut)} - ${heure(r.fin)}`, couleurs: [], noms: [] });
       groupe.couleurs.push(r.couleur);
+      for (const nom of r.source.noms || []) if (!groupe.noms.includes(nom)) groupe.noms.push(nom);
+      groupe.noms.sort(new Intl.Collator('fr', { numeric: true, sensitivity: 'base' }).compare);
     }
     for (const [carte, groupes] of parCarte) poser(carte, groupes);
+    };
+    grouper();
+
+    // Puis le nom de chaque ressource, qui peut demander d'autres lectures.
+    await Promise.all(resultats.filter((r) => r.miennes.length).map((r) => nommer(r.cle, r.planning, r.lundi, r).catch(() => {})));
+    if (ceTour !== tour) return;
+    grouper();
   };
 
   let attente = 0;
