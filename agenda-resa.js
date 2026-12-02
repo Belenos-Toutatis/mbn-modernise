@@ -80,13 +80,28 @@
       return u;
     } catch { return null; }
   };
-  const lire = (u, lundi) => {
+  // Une seule lecture à la fois : MBN garde le filtre demandé dans la session,
+  // et deux lectures simultanées se mélangent (la page d'une ressource
+  // arrivait avec les réservations d'une autre, d'où un lot nommé à tort,
+  // signalé le 2026-12-02 et le 2026-12-03).
+  let file = Promise.resolve();
+  const chacunSonTour = (f) => { const p = file.then(f, f); file = p.catch(() => {}); return p; };
+  const jetons = (texte) => (String(texte || '').match(/[A-Z]@\d{1,9}/g) || []).sort().join(' ');
+  // « seule » : la valeur de l'unique ressource demandée ; la page reçue doit
+  // alors porter ce filtre-là dans ses propres liens, sinon elle est écartée.
+  const lire = (u, lundi, seule) => {
     const connu = lus.get(u.href);
     if (connu && Date.now() - connu.quand < DUREE) return connu.promesse;
-    const promesse = (async () => {
+    const promesse = chacunSonTour(async () => {
       const reponse = await fetch(u.href, { credentials: 'include' });
       if (!reponse.ok || new URL(reponse.url).origin !== location.origin) return null;
       const page = new DOMParser().parseFromString(await reponse.text(), 'text/html');
+      if (seule) {
+        const lien = page.querySelector('.navigation_agenda a[href*="FILTREMETIER"]');
+        let recu = '';
+        try { recu = jetons(new URL(lien.getAttribute('href'), location.href).searchParams.get('FILTREMETIER')); } catch { /* pas de lien */ }
+        if (recu !== seule) return { ecartee: true };
+      }
       // Garde-fou : la page reçue est bien celle de la semaine demandée.
       const jour = /\d{1,2}/.exec((page.querySelector('#semaine_jour_lundi .semaine_jj_mm') || {}).textContent || '');
       if (!jour || Number(jour[0]) !== lundi.getDate()) return null;
@@ -115,8 +130,10 @@
       }).filter((r) => /^[A-Z]@\d{1,9}$/.test(r.valeur) && r.nom);
       const titre = propre((page.querySelector('h1.content-toolbar__title') || {}).textContent).slice(0, 60);
       return { titre, adresse: u.href, miennes, blocs, ressources };
-    })().catch(() => null);
+    }).catch(() => null);
     lus.set(u.href, { quand: Date.now(), promesse });
+    // Une lecture manquée ou écartée n'est pas gardée : elle sera retentée.
+    promesse.then((r) => { if (!r || r.ecartee) lus.delete(u.href); });
     return promesse;
   };
   const lirePlanning = async (planning, lundi) => {
@@ -132,13 +149,14 @@
   // n'y coche qu'une case (FILTREMETIER=[valeur de la case]) : la ressource
   // qui porte une de vos réservations sur un créneau y est réservée. Quand
   // les couleurs se révèlent propres à chaque ressource, la correspondance
-  // est retenue (resaPlannings[…].couleurs) et ces relectures ne sont plus
+  // est retenue (resaPlannings[…].teintes) et ces relectures ne sont plus
   // nécessaires. La dernière requête rétablit le filtre d'origine, au cas où
   // MBN retiendrait le dernier filtre demandé.
   const memeCreneau = (x, y) => x.jour === y.jour && x.debut === y.debut && x.fin === y.fin;
   const nommer = async (cle, planning, lundi, resultat) => {
-    const connues = { ...(planning.couleurs || {}) }; // couleur → nom
+    const connues = { ...(planning.teintes || {}) }; // couleur → nom (l'ancien champ « couleurs » n'est plus lu)
     const { ressources, miennes } = resultat;
+    resultat.bilan = { ressources: ressources.length, aLire: 0, relues: 0, ecartees: 0, blocs: 0, miennes: 0 };
     if (ressources.length === 1) { for (const r of miennes) r.noms = [ressources[0].nom]; return; }
     for (const r of miennes) if (connues[r.couleur]) r.noms = [connues[r.couleur]];
     const inconnues = miennes.filter((r) => !r.noms);
@@ -148,13 +166,19 @@
     if (!base) return;
     const dejaNommees = new Set(Object.values(connues));
     const aLire = ressources.filter((x) => !dejaNommees.has(x.nom));
+    const bilan = resultat.bilan;
+    bilan.aLire = aLire.length;
     const vues = {}; // couleur → noms des ressources vues seules sous cette couleur
     for (let i = 0; i < aLire.length; i += 4) {
       await Promise.all(aLire.slice(i, i + 4).map(async (ressource) => {
         const u = new URL(base.href);
         u.searchParams.set('FILTREMETIER', `[${ressource.valeur}]`);
-        const seule = await lire(u, lundi);
+        const seule = await lire(u, lundi, ressource.valeur);
         if (!seule) return;
+        if (seule.ecartee) { bilan.ecartees += 1; return; }
+        bilan.relues += 1;
+        bilan.blocs += seule.blocs.length;
+        bilan.miennes += seule.miennes.length;
         for (const r of inconnues) {
           if (seule.miennes.some((m) => memeCreneau(m, r))) (r.candidats = r.candidats || []).push(ressource.nom);
         }
@@ -166,19 +190,27 @@
         }
       }));
     }
-    if (aLire.length) fetch(base.href, { credentials: 'include' }).catch(() => {}); // filtre d'origine rétabli
-    // La correspondance n'est retenue que si elle est sans ambiguïté : une
-    // seule ressource par couleur, une seule couleur par ressource, et en
-    // accord avec les créneaux. Sinon les couleurs dépendent du filtre, et
-    // l'on s'en tient aux ressources trouvées créneau par créneau.
+    // Filtre d'origine rétabli, à son tour dans la file.
+    if (aLire.length) await chacunSonTour(() => fetch(base.href, { credentials: 'include' })).catch(() => {});
+    // La correspondance n'est retenue que si les couleurs sont prouvées
+    // propres aux ressources : au moins deux ressources lues seules, sous des
+    // couleurs toutes différentes, aucune déjà connue sous un autre nom, et
+    // un accord avec les créneaux. Quand MBN colore selon le rang dans le
+    // filtre, toutes les ressources lues seules ont la même couleur : rien
+    // n'est alors retenu, et l'on s'en tient aux ressources trouvées créneau
+    // par créneau (corrige un lot nommé à tort, signalé le 2026-12-02).
     let apprises = {};
     for (const [couleur, noms] of Object.entries(vues)) if (noms.size === 1) apprises[couleur] = [...noms][0];
     const nomsAppris = Object.values(apprises);
-    const sure = Object.values(vues).every((noms) => noms.size === 1) &&
+    const sure = nomsAppris.length >= 2 &&
+      Object.values(vues).every((noms) => noms.size === 1) &&
       new Set(nomsAppris).size === nomsAppris.length &&
       nomsAppris.every((nom) => !dejaNommees.has(nom)) &&
+      Object.keys(apprises).every((couleur) => !connues[couleur]) &&
       inconnues.every((r) => !apprises[r.couleur] || (r.candidats || []).includes(apprises[r.couleur]));
     if (!sure) apprises = {};
+    bilan.couleurs = Object.keys(vues).length;
+    bilan.retenues = Object.keys(apprises).length;
     for (const r of inconnues) {
       if (apprises[r.couleur]) r.noms = [apprises[r.couleur]];
       else if (r.candidats) r.noms = r.candidats;
@@ -186,8 +218,9 @@
     if (Object.keys(apprises).length) {
       const { resaPlannings } = await chrome.storage.local.get({ resaPlannings: {} });
       if (resaPlannings[cle]) {
-        resaPlannings[cle].couleurs = { ...(resaPlannings[cle].couleurs || {}), ...apprises };
-        planning.couleurs = resaPlannings[cle].couleurs;
+        resaPlannings[cle].teintes = { ...(resaPlannings[cle].teintes || {}), ...apprises };
+        delete resaPlannings[cle].couleurs;
+        planning.teintes = resaPlannings[cle].teintes;
         await chrome.storage.local.set({ resaPlannings });
       }
     }
@@ -234,10 +267,19 @@
     entete.append(bloc);
   };
 
+  // Quand le nom des ressources n'a pas pu être trouvé, l'infobulle dit où la
+  // recherche s'est arrêtée (des nombres seulement), pour pouvoir le signaler.
+  const diagnostic = (g) => {
+    const b = g.bilan;
+    if (!b) return '';
+    if (!b.ressources) return '\n(Noms : aucune ressource listée par le planning)';
+    return `\n(Noms non trouvés — ressources ${b.ressources}, à relire ${b.aLire}, relues ${b.relues}, écartées ${b.ecartees}, réservations vues ${b.blocs}, à vous ${b.miennes}, couleurs ${b.couleurs ?? '?'}, retenues ${b.retenues ?? '?'})`;
+  };
+
   // ---- Étiquettes ----
   const poser = (carte, groupes) => {
     groupesDe.set(carte, groupes);
-    const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}|${g.noms.join(';')}`).join('§');
+    const signature = groupes.map((g) => `${g.titre}|${g.adresse}|${g.heures}|${g.couleurs.join(',')}|${g.noms.join(';')}|${diagnostic(g)}`).join('§');
     const ancienne = carte.querySelector(':scope .mbn-resa-seance');
     if ((ancienne ? ancienne.dataset.signature : '') === signature) return;
     if (ancienne) ancienne.remove();
@@ -252,7 +294,7 @@
       const nombre = g.couleurs.length;
       lien.title = g.noms.length
         ? `Réservé, ${g.heures} :\n${g.noms.map((n) => `• ${n}`).join('\n')}\nOuvrir le planning`
-        : `Réservé : ${g.titre}${nombre > 1 ? ` (${nombre})` : ''}, ${g.heures}\nOuvrir le planning`;
+        : `Réservé : ${g.titre}${nombre > 1 ? ` (${nombre})` : ''}, ${g.heures}\nOuvrir le planning${diagnostic(g)}`;
       for (const couleur of g.couleurs) {
         const pastille = document.createElement('span');
         pastille.className = 'mbn-resa-pastille';
@@ -310,9 +352,10 @@
     if (ceTour !== tour) return; // la semaine a changé entre-temps
 
     const reservations = [];
-    for (const { titre, adresse, miennes, lundi } of resultats) {
+    for (const resultat of resultats) {
+      const { titre, adresse, miennes, lundi } = resultat;
       for (const r of miennes) {
-        reservations.push({ source: r, titre, adresse, jour: r.jour, debut: r.debut, fin: r.fin, couleur: r.couleur, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
+        reservations.push({ source: r, resultat, titre, adresse, jour: r.jour, debut: r.debut, fin: r.fin, couleur: r.couleur, date: new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + r.jour).getTime() });
       }
     }
     const sansHeure = seances.filter((s) => s.debut === undefined);
@@ -343,6 +386,7 @@
       // Pour l'aperçu de la séance : une ligne par ressource, avec sa couleur
       // quand la réservation n'en désigne qu'une.
       const noms = r.source.noms || [];
+      groupe.bilan = r.resultat.bilan;
       for (const nom of noms) {
         const ligne = groupe.lignes.find((l) => l.nom === nom);
         if (!ligne) groupe.lignes.push({ nom, couleur: noms.length === 1 ? r.couleur : '' });

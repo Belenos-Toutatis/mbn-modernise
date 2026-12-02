@@ -153,8 +153,19 @@ d'établissement ou de classe réelle, ni une capture.
   une seule ressource à la fois, seulement pour une semaine où l'utilisateur
   a une réservation dont la couleur est inconnue, puis redemande le filtre
   d'origine. La correspondance couleur → nom n'est retenue
-  (`resaPlannings[…].couleurs`) que si elle est sans ambiguïté ; sinon les
-  noms sont ceux trouvés créneau par créneau.
+  (`resaPlannings[…].teintes`) que si les couleurs sont prouvées propres aux
+  ressources (au moins deux ressources lues seules sous des couleurs toutes
+  différentes) ; sinon les noms sont ceux trouvés créneau par créneau. Ne
+  jamais déduire un nom d'une couleur sans cette preuve : MBN peut colorer
+  selon le rang dans le filtre, et un lot non réservé a été nommé à tort
+  (signalé le 2026-12-02).
+  Les lectures d'un planning se font **une à la fois** (`chacunSonTour`) :
+  MBN semble garder le filtre demandé dans la session, et des lectures
+  simultanées se mélangent (la page d'une ressource arrivait avec les
+  réservations d'une autre ; signalé le 2026-12-03). Une page lue pour une
+  seule ressource n'est acceptée que si ses propres liens de navigation
+  portent ce filtre-là ; sinon elle est écartée et aucun nom n'est donné.
+  Quand les noms manquent, l'infobulle se termine par un diagnostic chiffré.
   Chaque séance de la vue semaine porte `data-start-date` et `data-end-date`
   (millisecondes) : c'est la source de ses horaires, les lignes de grille ne
   servant plus que de repli. L'aperçu ouvert par un clic est
