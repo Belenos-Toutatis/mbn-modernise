@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minuteur</title>
+<link rel="icon" href="icones/icone-32.png">
+<link rel="stylesheet" href="roue-heure.css">
+<link rel="stylesheet" href="minuteur.css">
+<link rel="stylesheet" href="minuteur-page.css">
+</head>
+<body>
+<main id="scene" class="mn-scene" data-etat="vide">
+  <div class="mn-legende" id="legende"></div>
+  <button type="button" class="mn-temps" id="temps" title="Cliquer pour mettre en pause ou reprendre (touche Espace)">00:00</button>
+  <div class="mn-barre" aria-hidden="true"><div class="mn-barre__reste" id="barre"></div></div>
+  <div class="mn-alarme" id="alarme"></div>
+  <button type="button" class="mn-arret" id="arret" hidden>Arrêter la sonnerie</button>
+  <div class="mn-outils" id="outils">
+    <button type="button" id="pause" class="mn-outil mn-outil--fort">Pause</button>
+    <button type="button" id="moins" class="mn-outil" title="Retirer une minute">− 1 min</button>
+    <button type="button" id="plus" class="mn-outil" title="Ajouter une minute">+ 1 min</button>
+    <button type="button" id="remettre" class="mn-outil" title="Revenir à la durée de départ, à l’arrêt">Remettre</button>
+    <span class="mn-outils__espace"></span>
+    <button type="button" id="reglages" class="mn-outil mn-outil--page" aria-expanded="false">⚙ Régler</button>
+    <button type="button" id="plein" class="mn-outil mn-outil--page" title="Plein écran (touche F)">⛶ Plein écran</button>
+    <button type="button" id="dessus" class="mn-outil mn-outil--page" title="Petite fenêtre qui reste au-dessus des autres" hidden>📌 Au premier plan</button>
+  </div>
+</main>
+<div class="mn-ailleurs" id="ailleurs" hidden>
+  <p>Le minuteur est affiché dans la petite fenêtre au premier plan.</p>
+  <p>Gardez cette fenêtre ouverte (vous pouvez la réduire) : la fermer ferme aussi la petite.</p>
+  <button type="button" id="ramener" class="mbn-mn-bouton mbn-mn-bouton--principal">Le ramener ici</button>
+</div>
+<aside class="mn-tiroir" id="tiroir" hidden></aside>
+<script src="sonneries.js"></script>
+<script src="minuteur-commun.js"></script>
+<script src="roue-heure.js"></script>
+<script src="minuteur-volet.js"></script>
+<script src="minuteur-page.js"></script>
+</body>
+</html>

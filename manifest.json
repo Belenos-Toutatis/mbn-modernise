@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "MBN modernisé",
-  "version": "0.44.0",
+  "version": "0.45.0",
   "description": "Corrige et modernise l'affichage de Mon Bureau Numérique (messagerie, aperçus PDF).",
   "icons": {
     "16": "icones/icone-16.png",
@@ -13,7 +13,8 @@
     "scripting",
     "activeTab",
     "storage",
-    "alarms"
+    "alarms",
+    "offscreen"
   ],
   "host_permissions": [
     "*://*.monbureaunumerique.fr/*",
@@ -97,6 +98,21 @@
         "connexion.js"
       ],
       "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "*://*.monbureaunumerique.fr/*"
+      ],
+      "css": [
+        "minuteur.css"
+      ],
+      "js": [
+        "sonneries.js",
+        "minuteur-commun.js",
+        "minuteur-volet.js",
+        "minuteur.js"
+      ],
       "run_at": "document_idle"
     },
     {

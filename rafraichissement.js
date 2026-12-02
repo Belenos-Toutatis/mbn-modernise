@@ -53,12 +53,13 @@
     if (estMessagerie()) return aLEcran('.ZmComposeView');
     // Formulaire d'édition, éditeur de texte ou fenêtre ouverte : même sans
     // frappe (liste modifiée, pièce jointe ajoutée), recharger ferait tout perdre.
-    if (affiche('.js-editionActivity, .cke, .modal--show, #js-formCreateEvent, #form_devoir, #form_saisie_article, .mbn-saisie-connexion')) return true;
+    if (affiche('.js-editionActivity, .cke, .modal--show, #js-formCreateEvent, #form_devoir, #form_saisie_article, .mbn-saisie-connexion, .mbn-minuteur-panneau:not([hidden])')) return true;
     return saisie || saisieActive(document.activeElement);
   };
 
   addEventListener('input', (e) => {
-    if (e.isTrusted && estChampTexte(e.target) && e.target.id !== 'js-globalSearch') saisie = true;
+    // Les champs du minuteur ne sont pas une saisie dans MBN.
+    if (e.isTrusted && estChampTexte(e.target) && e.target.id !== 'js-globalSearch' && !e.target.closest('.mbn-minuteur-panneau')) saisie = true;
   }, true);
 
   // ---- Activité de l'utilisateur ----

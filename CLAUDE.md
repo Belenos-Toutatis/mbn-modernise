@@ -49,7 +49,7 @@ d'établissement ou de classe réelle, ni une capture.
   Chaque script repère sa page, lui pose une classe `mbn-…`, et ne fait rien
   ailleurs.
 - Les styles dépendent des classes posées sur `<html>` par `moderne.js`
-  (`mbn-moderne`, `mbn-couleurs`, `mbn-compact`, `mbn-menu-survol`…), pour que
+  (`mbn-moderne`, `mbn-couleurs`, `mbn-compact`, `mbn-menu-survol`, `mbn-minuteur`…), pour que
   chaque réglage se désactive séparément depuis la fenêtre de l'extension.
 - Couleurs de classe : toujours passer par `globalThis.mbnCouleurs`
   (`couleurs-classes.js`).
@@ -184,6 +184,41 @@ d'établissement ou de classe réelle, ni une capture.
   (« lot 1 (Rouge) »), elle sert de pastille (`mbnCouleurs.couleurNommee`,
   demande du 2026-12-03) : ici, et dans l'aperçu de la vue semaine quand la
   couleur du planning n'est pas sûre. Entre parenthèses seulement.
+- Minuteur de classe (demande du 2026-12-03) : compte à rebours, chronomètre
+  et alarme, d'abord pour la classe. Il ne lit ni ne modifie MBN.
+  - État dans `chrome.storage.local` (`minuteur`, réglages `minuteurReglages`),
+    fait d'instants et non de compteurs (`minuteur-commun.js`) : la pastille du
+    bandeau (`minuteur.js`, classe `mbn-minuteur` sur `<html>`, réglage
+    `minuteur`), la grande page (`minuteur.html`) et l'arrière-plan lisent le
+    même état ; les commandes ne font que l'écrire.
+  - La sonnerie part de l'arrière-plan (`minuteur-arriere-plan.js`) : un
+    réveil `chrome.alarms` par échéance, que Chrome peut retarder, doublé par
+    le message `minuteur-verifier` de toute page qui affiche le minuteur. Le
+    son est joué par le document invisible `sonnerie.html` (permission
+    `offscreen`, motif `AUDIO_PLAYBACK`), seul moyen de sonner sans geste de
+    l'utilisateur. Une échéance dépassée de plus de deux minutes (Chrome
+    fermé, veille) ne sonne pas.
+  - La grande page s'ouvre par `chrome.windows.create` (plein écran ou
+    fenêtre à part, message `minuteur-ouvrir`). « Au premier plan » y détache
+    l'affichage dans une fenêtre Document Picture-in-Picture, seule façon
+    pour une extension d'avoir une fenêtre au-dessus des autres ; il faut un
+    clic dans la page, et la page d'origine doit rester ouverte. Les tailles
+    de la scène sont en unités de conteneur (`cqw`, `cqh`).
+  - `sonneries.js` reprend tel quel le moteur de synthèse et les airs du
+    « Plan de classe » du même auteur (MIT) : aucun fichier audio. Ne pas
+    retoucher le bloc repris, le recopier quand le plan de classe évolue (la
+    session « Plan de classe » sait en fournir un export). Ce dépôt étant
+    public, les thèmes de jeux vidéo protégés (Pac-Man, Mario) et les
+    génériques d'animés ne sont **pas** repris. « Au fil de l'année »
+    (`saison-auto`) tire un air selon la période : chaque période
+    particulière a un début et une fin, les fêtes passent par-dessus, et le
+    reste de l'année est une période ordinaire. Le plan de classe y tire des
+    jeux vidéo rétro ; ici, faute des thèmes protégés, ce sont les sons
+    classiques et l'air de Tetris (`_SND_ORDINARY`, à rétablir à chaque
+    recopie). Dates, activation et vacances de l'établissement se règlent
+    dans le volet (`minuteurReglages.periodes` = `{ starts, ends, off,
+    vacances }`) : l'extension ne connaît pas les vacances, il faut les saisir
+    pour qu'une période qui y tombe soit avancée à la semaine d'avant.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

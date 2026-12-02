@@ -12,6 +12,8 @@
 
 // Coffre des identifiants de la connexion sans clic (pages de connexion).
 importScripts('coffre.js');
+// Minuteur de classe : réveils, sonnerie, grande page.
+importScripts('minuteur-commun.js', 'minuteur-arriere-plan.js');
 
 const SOURCE = 'https://raw.githubusercontent.com/Belenos-Toutatis/mbn-modernise/main/manifest.json';
 const ALARME = 'mbn-verifier-maj';

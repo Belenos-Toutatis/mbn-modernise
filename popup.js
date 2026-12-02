@@ -76,6 +76,14 @@ const caseMenu = document.getElementById('menuSurvol');
 chrome.storage.local.get({ menuSurvol: true }).then(({ menuSurvol }) => { caseMenu.checked = menuSurvol !== false; });
 caseMenu.addEventListener('change', () => chrome.storage.local.set({ menuSurvol: caseMenu.checked }));
 
+// Minuteur de classe : pastille dans MBN, et ouverture de la grande page.
+const caseMinuteur = document.getElementById('minuteur');
+chrome.storage.local.get({ minuteur: true }).then(({ minuteur }) => { caseMinuteur.checked = minuteur !== false; });
+caseMinuteur.addEventListener('change', () => chrome.storage.local.set({ minuteur: caseMinuteur.checked }));
+for (const [id, mode] of [['minuteur-plein', 'plein'], ['minuteur-fenetre', 'fenetre']]) {
+  document.getElementById(id).addEventListener('click', () => chrome.runtime.sendMessage({ mbn: 'minuteur-ouvrir', mode }).catch(() => {}));
+}
+
 // ---- Connexion rapide ----
 const caseConnexion = document.getElementById('connexionRapide');
 const ligneProfil = document.getElementById('connexion-profil');
