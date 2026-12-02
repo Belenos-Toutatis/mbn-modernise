@@ -1,6 +1,8 @@
 // MBN modernisé — page de détail d'une séance du cahier de textes.
 // Repère la page (pour seance.css) et, si le nom de la classe figure dans le
 // bandeau de la séance, lui donne la couleur de cette classe.
+// Les ressources réservées pour la séance sont affichées en clair sous la
+// ligne d'informations, au lieu de rester dans une bulle.
 // En mode édition : Ctrl+S ou Ctrl+Entrée valide le formulaire de l'activité,
 // exactement comme un clic sur son bouton « Valider ».
 
@@ -69,6 +71,70 @@
       if (croix.isConnected && croix.getClientRects().length && bulleOuverte() === croix) croix.click();
     }, 0);
   }, true);
+
+  // ---- Ressources réservées, en clair sous la ligne d'informations ----
+  // MBN ne les montre que dans une bulle, derrière « N ressources réservées ».
+  // Leur nom est recopié ici, une étiquette par ressource ; un clic ouvre la
+  // bulle de MBN, où se trouve la corbeille (rien n'est supprimé d'ici).
+  // S'y ajoute, quand la page le propose, le lien de MBN pour en réserver.
+  const filtre = principal.querySelector(':scope > .content-filter');
+  const bulle = document.getElementById('windowBookedResources');
+  const afficherRessources = () => {
+    if (!filtre) return;
+    const noms = bulle
+      ? [...bulle.querySelectorAll('.js-window__body > ul > li')]
+        .map((li) => texteDe(li.querySelector('.col--flex-grow') || li)).filter(Boolean)
+      : [];
+    const declencheur = principal.querySelector('[data-windowtrigger="windowBookedResources"]');
+    const reserver = [...document.querySelectorAll('a[href*="PREPARER_JOINDRE_RESA_RESSOURCE"]')]
+      .find((a) => !a.closest('.mbn-seance-ressources'));
+    const signature = noms.join('§') + (reserver ? '+' : '');
+    let zone = filtre.querySelector(':scope > .mbn-seance-ressources');
+    if (zone && zone.dataset.signature === signature) return;
+    if (zone) zone.remove();
+    if (!noms.length && !reserver) return;
+    zone = document.createElement('div');
+    zone.className = 'mbn-seance-ressources';
+    zone.dataset.signature = signature;
+    if (noms.length) {
+      const titre = document.createElement('span');
+      titre.className = 'mbn-seance-ressources__titre';
+      titre.textContent = noms.length === 1 ? 'Ressource réservée' : `${noms.length} ressources réservées`;
+      zone.append(titre);
+    }
+    for (const nom of noms) {
+      const etiquette = document.createElement(declencheur ? 'button' : 'span');
+      etiquette.className = 'mbn-seance-ressource';
+      // Pastille de la couleur écrite dans le nom, quand il y en a une.
+      const couleur = globalThis.mbnCouleurs.couleurNommee(nom);
+      if (couleur) {
+        const pastille = document.createElement('span');
+        pastille.className = 'mbn-seance-ressource__pastille';
+        pastille.style.backgroundColor = couleur;
+        etiquette.append(pastille);
+      }
+      etiquette.append(nom);
+      if (declencheur) {
+        etiquette.type = 'button';
+        etiquette.title = `${nom}\nCliquer pour gérer les réservations de la séance`;
+        // Après le clic lui-même, pour que la bulle ne soit pas refermée aussitôt.
+        etiquette.addEventListener('click', () => setTimeout(() => declencheur.click(), 0));
+      } else etiquette.title = nom;
+      zone.append(etiquette);
+    }
+    if (reserver) {
+      const lien = document.createElement('a');
+      lien.className = 'mbn-seance-ressource mbn-seance-ressource--ajout';
+      lien.href = reserver.href;
+      lien.textContent = noms.length ? '＋ Modifier' : '＋ Réserver une ressource';
+      lien.title = 'Choisir les ressources réservées pour cette séance';
+      zone.append(lien);
+    }
+    filtre.append(zone);
+  };
+  const texteDe = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
+  afficherRessources();
+  if (bulle) new MutationObserver(afficherRessources).observe(bulle, { childList: true, subtree: true });
 
   const { classeDansTexte, pour } = globalThis.mbnCouleurs;
   const texte = (el) => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');

@@ -410,3 +410,68 @@ html.mbn-moderne #windowBookedResources .window__body > ul > li a.btn--naked:foc
   background: #fde8e8;
   box-shadow: inset 0 0 0 1px #f1a9a9;
 }
+
+/* ---- Ressources réservées, en clair sous la ligne d'informations (seance.js) ---- */
+.mbn-seance-ressources {
+  display: none;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  padding: 8px 0 2px;
+  border-top: 1px solid #e4e7eb;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressources__titre {
+  color: #3e4c59;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressource {
+  box-sizing: border-box;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 11px;
+  overflow: hidden;
+  border: 1px solid #b7d5bf;
+  border-radius: 999px;
+  background: #ecf8ef;
+  color: #17482a;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html.mbn-moderne main.mbn-page-seance button.mbn-seance-ressource {
+  cursor: pointer;
+}
+html.mbn-moderne main.mbn-page-seance button.mbn-seance-ressource:hover,
+html.mbn-moderne main.mbn-page-seance button.mbn-seance-ressource:focus-visible {
+  border-color: #2b8a3e;
+  background: #dff3e4;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressource--ajout {
+  border: 1px dashed #9aa5b1;
+  background: #fff;
+  color: #1d5fd1;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressource--ajout:hover {
+  border-color: #1d5fd1;
+  background: #eef4ff;
+}
+html.mbn-moderne main.mbn-page-seance .mbn-seance-ressource__pastille {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border: 1px solid rgba(16, 21, 28, .45);
+  border-radius: 50%;
+  vertical-align: -1px;
+}

@@ -173,6 +173,17 @@ d'établissement ou de classe réelle, ni une capture.
   choisie porte `scheduler__card--focus` ; la liste des ressources y est
   ajoutée dans `.js-window__header .panel` (`.mbn-resa-apercu`), et reposée
   quand MBN recharge le contenu du volet.
+- Page d'une séance (`seance.js`, demande du 2026-12-03) : MBN liste les
+  ressources réservées dans `#windowBookedResources` (bulle placée dans
+  `<body>`, lignes `.js-window__body > ul > li`, nom dans `.col--flex-grow`,
+  corbeille `ACTION=SUPPRIMER_RESA_RESSOURCE`), ouverte par
+  `[data-windowtrigger="windowBookedResources"]`. Les noms sont recopiés en
+  étiquettes sous la ligne d'informations (`.mbn-seance-ressources`) ; un clic
+  ouvre la bulle de MBN, rien n'est supprimé depuis les étiquettes.
+  Quand le nom d'une ressource contient une couleur entre parenthèses
+  (« lot 1 (Rouge) »), elle sert de pastille (`mbnCouleurs.couleurNommee`,
+  demande du 2026-12-03) : ici, et dans l'aperçu de la vue semaine quand la
+  couleur du planning n'est pas sûre. Entre parenthèses seulement.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

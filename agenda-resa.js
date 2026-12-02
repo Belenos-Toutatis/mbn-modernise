@@ -258,7 +258,9 @@
         const li = document.createElement('li');
         const pastille = document.createElement('span');
         pastille.className = 'mbn-resa-pastille';
-        if (l.couleur) pastille.style.backgroundColor = l.couleur;
+        // Couleur du planning si elle est sûre, sinon celle écrite dans le nom.
+        const couleur = l.couleur || (globalThis.mbnCouleurs ? globalThis.mbnCouleurs.couleurNommee(l.nom) : '');
+        if (couleur) pastille.style.backgroundColor = couleur;
         li.append(pastille, l.nom || 'Ressource réservée');
         liste.append(li);
       }

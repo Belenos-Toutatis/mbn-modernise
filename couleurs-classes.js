@@ -94,5 +94,24 @@ globalThis.mbnCouleurs = (() => {
     return '';
   };
 
-  return { lireClasse, empreinte, pour, classeDansTexte };
+  // Couleur écrite entre parenthèses dans un nom de ressource (« Tablettes lot 1
+  // (Rouge) ») : sert de pastille quand rien d'autre n'indique la couleur.
+  // Entre parenthèses seulement, pour ne pas colorer « Salle Blanc » ou « Mme Rose ».
+  const NOMMEES = {
+    rouge: '#e74c3c', vert: '#2ecc71', verte: '#2ecc71', bleu: '#3498db', bleue: '#3498db',
+    jaune: '#f1c40f', orange: '#e67e22', violet: '#9b59b6', violette: '#9b59b6', mauve: '#9b59b6',
+    rose: '#f48fb1', noir: '#2d3436', noire: '#2d3436', blanc: '#ffffff', blanche: '#ffffff',
+    gris: '#95a5a6', grise: '#95a5a6', marron: '#8d5524', turquoise: '#1abc9c',
+  };
+  const couleurNommee = (texte) => {
+    for (const [, dedans] of String(texte || '').matchAll(/\(([^()]{1,40})\)/g)) {
+      for (const mot of dedans.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^a-z]+/)) {
+        if (NOMMEES[mot]) return NOMMEES[mot];
+        if (mot.endsWith('s') && NOMMEES[mot.slice(0, -1)]) return NOMMEES[mot.slice(0, -1)];
+      }
+    }
+    return '';
+  };
+
+  return { lireClasse, empreinte, pour, classeDansTexte, couleurNommee };
 })();
