@@ -98,6 +98,25 @@ globalThis.__mbnCapture = function () {
       if (el.tagName === 'IMG' && el.naturalWidth) formes.push(`réel=${el.naturalWidth}×${el.naturalHeight}`);
       if (formes.length) s += ` média[${formes.slice(0, 12).join(' ')}]`;
     }
+    // Champs, boutons et éléments porteurs de données ou d'actions : nom des
+    // attributs utiles et gabarit de leur valeur (lettres → a ou A, chiffres
+    // → 9, ponctuation gardée), jamais la valeur. Une couleur « #rrggbb » est
+    // montrée telle quelle. Sert à voir comment MBN relie deux éléments entre
+    // eux (case à cocher et ressource, bloc et réservation…).
+    {
+      const utiles = [...el.attributes].filter((a) =>
+        /^(data-|on)/.test(a.name) || (/^(value|name|for)$/.test(a.name) && /^(INPUT|SELECT|OPTION|BUTTON|LABEL|TEXTAREA)$/.test(el.tagName)));
+      if (utiles.length) {
+        const gabarit = (v) => {
+          const t = v.trim();
+          if (/^#[0-9a-f]{3,8}$/i.test(t)) return t.toLowerCase();
+          if (!t) return 'vide';
+          if (t.length > 40) return `txt:${t.length}`;
+          return t.replace(/\p{Lu}/gu, 'A').replace(/\p{Ll}/gu, 'a').replace(/\d/g, '9');
+        };
+        s += ` attributs[${utiles.slice(0, 8).map((a) => `${masquer(a.name).slice(0, 30)}=${gabarit(a.value)}`).join(' ')}]`;
+      }
+    }
     // Liens : forme de l'adresse seulement (hébergement, profondeur, page de
     // service, nom des paramètres). Une valeur faite de chiffres et de
     // séparateurs (date, heure, numéro) est montrée par son gabarit « 99/99/9999 ».

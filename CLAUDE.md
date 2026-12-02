@@ -153,6 +153,10 @@ d'établissement ou de classe réelle, ni une capture.
   page de service, nom des paramètres ; une valeur faite de chiffres et de
   séparateurs (date, heure, numéro) n'apparaît que par son gabarit
   (`99/99/9999`), toute autre par sa longueur.
+- La capture donne aussi, pour les champs, boutons et éléments portant
+  `data-…` ou `on…`, le nom de ces attributs et le gabarit de leur valeur
+  (`attributs[value=A@999]` : lettres → a ou A, chiffres → 9), jamais la
+  valeur ; seule une couleur `#rrggbb` est montrée telle quelle.
 - `mise-a-jour.js` écrit dans le dossier de l'extension : il doit toujours
   vérifier que le dossier choisi et l'archive contiennent bien cette extension
   (même `name` dans `manifest.json`), ne rien supprimer, et écrire
