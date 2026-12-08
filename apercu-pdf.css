@@ -41,6 +41,22 @@
   display: flex !important;
   flex-direction: column !important;
 }
+/* Sur certaines pages (pièce jointe d'un article), MBN glisse un « .panel »
+   entre le corps de la fenêtre et la visionneuse : sans lui donner la même
+   règle, il prend la hauteur de la page entière et l'aperçu sort de l'écran,
+   avec ses barres de défilement. */
+.window__content:has(.pdf-viewer) > .window__body {
+  overflow: hidden !important;
+}
+.window__content:has(.pdf-viewer) > .window__body > :has(.pdf-viewer):not(.pdf-viewer) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 8px !important;
+  margin: 0 !important;
+}
 .window__content:has(.pdf-viewer) .pdf-viewer__toybox {
   flex: none;
 }

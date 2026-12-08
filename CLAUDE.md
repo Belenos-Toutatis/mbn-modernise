@@ -224,6 +224,13 @@ d'établissement ou de classe réelle, ni une capture.
     l'extérieur ») : le calendrier se rafraîchit en recopiant l'export du plan
     de classe. Aucune zone n'est choisie par défaut : c'est à l'utilisateur de
     la régler, et sa zone n'est pas écrite dans le dépôt.
+- Aperçu PDF (`apercu-pdf.*`) : la visionneuse `.pdf-viewer` de MBN s'ouvre
+  dans une fenêtre `.window__content`, parfois directement dans
+  `.window__body`, parfois dans un `.panel` intermédiaire (pièce jointe d'un
+  article) : toute la chaîne doit être en colonne flexible à hauteur bornée,
+  sinon l'aperçu sort de l'écran (signalé le 2026-12-08). Le zoom n'est réglé
+  qu'une fois par ouverture, par les boutons de MBN : agrandi pour remplir la
+  hauteur, réduit seulement si la page dépasse en largeur.
 - La capture décrit les médias (`média[attribut=forme …]`) : nom des attributs,
   hébergement et extension des adresses, nom de la page de service et des
   paramètres, jamais leur valeur (sauf un mot-clé `PROC`, `ACTION`, `TYPE`…

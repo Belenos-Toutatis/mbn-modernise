@@ -4,8 +4,10 @@
 // 100 % laisse un grand vide sous elle. À chaque ouverture d'un aperçu, on
 // agrandit donc la page — en actionnant le bouton « zoom + » de MBN, pour un
 // rendu net — jusqu'à ce qu'elle occupe la place disponible, sans jamais
-// dépasser ni en largeur ni en hauteur. On ne réduit jamais le zoom d'origine,
-// et on n'intervient qu'une fois par ouverture : le zoom manuel reste libre.
+// dépasser ni en largeur ni en hauteur. À l'inverse, quand la page ouverte
+// est plus large que l'aperçu (pièce jointe d'un article, ouverte à sa taille
+// réelle), on la réduit jusqu'à ce qu'elle tienne en largeur. On n'intervient
+// qu'une fois par ouverture : le zoom manuel reste libre.
 
 (() => {
   const MARGE_BASSE = 48; // espace laissé sous la fenêtre d'aperçu
@@ -30,6 +32,22 @@
     const cible = Math.min(contenu.clientWidth - marges - 2, hauteurDispo * (boite.width / boite.height));
 
     let actuelle = boite.width;
+    // Page plus large que l'aperçu : on réduit jusqu'à ce qu'elle tienne en
+    // largeur (la hauteur, elle, se parcourt en défilant).
+    const largeurDispo = contenu.clientWidth - marges;
+    if (moins && actuelle > largeurDispo + 1) {
+      for (let i = 0; i < 8 && actuelle > largeurDispo + 1; i++) {
+        moins.click();
+        let nouvelle = actuelle;
+        for (let t = 0; t < 15 && nouvelle === actuelle; t++) {
+          await attendre(100);
+          nouvelle = largeur();
+        }
+        if (nouvelle >= actuelle) break; // le zoom ne réagit pas
+        actuelle = nouvelle;
+      }
+      return;
+    }
     // Tant que le pas réel du zoom est inconnu, on suppose un cran d'au moins
     // 12 % : si MBN a déjà ajusté la page à la largeur, on ne touche à rien.
     let pas = 1.12;
