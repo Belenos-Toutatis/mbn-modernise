@@ -192,34 +192,79 @@ html.mbn-moderne .scheduler > .window--panel .empty-state__title {
   text-align: left !important;
 }
 
-/* Vos ressources réservées, rappelées sur la séance (agenda-resa.js) */
+/* Vos ressources réservées, rappelées sur la séance (agenda-resa.js).
+   L'étiquette se range à droite du titre (la classe, toujours courte) : la
+   carte d'une séance d'une heure n'a pas la hauteur d'une ligne de plus, et
+   l'étiquette posée sous la matière y était rognée (signalé le 2026-12-14).
+   Le titre garde la largeur qu'il lui faut ; quand la place manque, le nom
+   de la ressource s'abrège, jusqu'à ne laisser que les pastilles. */
 .mbn-resa-seance {
   display: none;
 }
+html.mbn-moderne .scheduler__card-body:has(> .mbn-resa-seance) {
+  display: grid !important;
+  grid-template-columns: minmax(0, max-content) minmax(auto, 1fr);
+  /* chaque ligne à sa hauteur : un titre sur deux lignes repousse la
+     matière (rognée en bas de carte) au lieu de la chevaucher */
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: start;
+  column-gap: 6px;
+}
+html.mbn-moderne .scheduler__card-body:has(> .mbn-resa-seance) > * {
+  grid-column: 1 / -1;
+}
+html.mbn-moderne .scheduler__card-body:has(> .mbn-resa-seance) > .scheduler__card-title {
+  grid-row: 1;
+  grid-column: 1;
+}
+html.mbn-moderne .scheduler__card-body:has(> .mbn-resa-seance) > .mbn-resa-seance {
+  grid-row: 1;
+  grid-column: 2;
+}
 html.mbn-moderne .scheduler__card .mbn-resa-seance {
+  /* Largeur des pastilles seules : 12 px par pastille (9 + écart de 3),
+     12 px de bord et de marge par étiquette, 3 px entre deux étiquettes. */
+  --mbn-resa-mini: calc(var(--mbn-resa-pastilles, 1) * 12px + var(--mbn-resa-etiquettes, 1) * 15px - 3px);
   position: relative;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 3px;
-  margin-top: 3px;
+  min-width: var(--mbn-resa-mini);
+  overflow: hidden;
+  /* sa largeur vient de la grille, jamais de son contenu : elle peut donc
+     servir de mesure au nom (100cqw) */
+  container-type: inline-size;
 }
 html.mbn-moderne .scheduler__card a.mbn-resa-etiquette {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
   gap: 3px;
+  min-width: 0;
   max-width: 100%;
   padding: 0 6px 0 4px;
   overflow: hidden;
   border: 1px solid rgba(16, 21, 28, .35);
-  border-radius: 9px;
+  border-radius: 8px;
   background: #fff !important;
   color: #10151c !important;
   font-size: 11px;
   font-weight: 600;
-  line-height: 16px;
+  line-height: 14px;
   text-decoration: none;
   white-space: nowrap;
+}
+/* Le nom s'abrège (« Tabl… ») ; s'il reste moins de deux caractères de
+   place, il disparaît plutôt que de laisser un bout de lettre : sa largeur
+   maximale tombe alors à 0 (place restante − 2em, multipliée pour basculer
+   d'un coup entre 0 et « pas de limite »). */
+html.mbn-moderne .scheduler__card .mbn-resa-nom {
+  min-width: 0;
+  max-width: clamp(0px, (100cqw - var(--mbn-resa-mini, 24px) - 2em) * 1000, 100cqw);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 html.mbn-moderne .scheduler__card a.mbn-resa-etiquette:hover {
   border-color: #10151c;

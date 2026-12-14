@@ -289,6 +289,10 @@
     const zone = document.createElement('div');
     zone.className = 'mbn-resa-seance';
     zone.dataset.signature = signature;
+    // L'étiquette se range à droite du titre et s'y abrège au besoin ; la
+    // largeur gardée aux pastilles seules se calcule dans agenda-moderne.css.
+    zone.style.setProperty('--mbn-resa-etiquettes', String(groupes.length));
+    zone.style.setProperty('--mbn-resa-pastilles', String(groupes.reduce((n, g) => n + g.couleurs.length, 0)));
     for (const g of groupes) {
       const lien = document.createElement('a');
       lien.className = 'mbn-resa-etiquette';
@@ -303,7 +307,10 @@
         if (couleur) pastille.style.backgroundColor = couleur;
         lien.append(pastille);
       }
-      lien.append(g.titre);
+      const nom = document.createElement('span');
+      nom.className = 'mbn-resa-nom';
+      nom.textContent = g.titre;
+      lien.append(nom);
       zone.append(lien);
     }
     (carte.querySelector('.scheduler__card-body') || carte).append(zone);

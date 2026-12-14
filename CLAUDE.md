@@ -173,6 +173,12 @@ d'établissement ou de classe réelle, ni une capture.
   choisie porte `scheduler__card--focus` ; la liste des ressources y est
   ajoutée dans `.js-window__header .panel` (`.mbn-resa-apercu`), et reposée
   quand MBN recharge le contenu du volet.
+  Sur la carte d'une séance, l'étiquette (`.mbn-resa-seance`) se range à
+  droite du titre (corps de carte en grille), jamais sur une ligne à elle :
+  la carte d'une séance d'une heure n'a que la place du titre et de la
+  matière, et l'étiquette posée dessous était rognée (signalé le
+  2026-12-14). Le nom de la ressource s'abrège, puis disparaît pour ne
+  laisser que les pastilles.
 - Page d'une séance (`seance.js`, demande du 2026-12-03) : MBN liste les
   ressources réservées dans `#windowBookedResources` (bulle placée dans
   `<body>`, lignes `.js-window__body > ul > li`, nom dans `.col--flex-grow`,
