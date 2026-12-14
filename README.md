@@ -126,7 +126,8 @@ La même fenêtre contient un bouton « Capturer cette page ». Il relève la mi
 page de l'onglet affiché (balises, classes, positions, couleurs) **sans aucun
 texte de la page** : chaque texte est remplacé par sa longueur. D'un lien, il ne
 garde que la forme de l'adresse (nom des paramètres, gabarit `99/99/9999` d'une
-date ou d'un numéro), jamais sa valeur. Le résultat reste
+date ou d'un numéro), jamais sa valeur ; d'un champ de formulaire, même
+caché, seulement le gabarit de son nom et de sa valeur. Le résultat reste
 sur votre ordinateur ; relisez-le avant de le transmettre.
 
 ## Organisation du code
@@ -148,7 +149,7 @@ sur votre ordinateur ; relisez-le avant de le transmettre.
 | `reservations.*`, `planning-resa.js`, `saisie-resa.js` | réservation de ressources : liste, planning, formulaire |
 | `minuteur*.js`, `minuteur*.css`, `minuteur.html` | minuteur de classe : état partagé, pastille et volet dans MBN, grande page, réveil et ouverture de fenêtre en arrière-plan |
 | `sonneries.js`, `sonnerie.html`, `sonnerie.js` | sonneries synthétisées (reprises du « Plan de classe ») et document invisible qui les joue |
-| `agenda-resa.js` | cahier de textes, vue semaine : vos ressources réservées rappelées sur chaque séance |
+| `agenda-resa.js` | cahier de textes, vue semaine : vos ressources réservées rappelées sur chaque séance (après lecture des plannings, l'écran affiché est redemandé et ses formulaires reprennent le contexte que MBN vient de recréer) |
 | `roue-heure.*`, `heures-anciennes.js` | sélecteur d'heure à molettes, et son branchement sur les champs d'heure des anciennes pages |
 | `pont.js` | règle les sélecteurs de date et d'heure de MBN (seul script exécuté dans le contexte de la page) |
 | `devoirs.*`, `calendriers.css` | listes des évaluations, des relevés de notes, des appréciations et des conseils de classe ; calendriers de choix d'une date et d'une séance |

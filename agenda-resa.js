@@ -86,6 +86,102 @@
   // signalé le 2026-12-02 et le 2026-12-03).
   let file = Promise.resolve();
   const chacunSonTour = (f) => { const p = file.then(f, f); file = p.catch(() => {}); return p; };
+
+  // ---- Contexte de MBN rétabli après les lectures ----
+  // MBN ne garde dans la session que le contexte du dernier écran servi :
+  // lire un planning remplace celui du cahier de textes, et les formulaires
+  // de la page (choix du cahier en haut de page, envoyé en POST) recevaient
+  // une « Erreur de contexte » (signalé le 2026-12-14) ; les liens, eux,
+  // refont leur contexte. Une fois les plannings lus, l'écran affiché est donc
+  // redemandé, comme le ferait un rafraîchissement, à l'adresse que MBN lui
+  // donne : l'onglet de vue actif, à défaut l'adresse de la page.
+  // Redemander l'écran n'a pas suffi (signalé le même jour) : le contexte
+  // porte sans doute un code propre à chaque page servie. Les champs cachés
+  // et l'adresse d'envoi des formulaires de la page prennent donc les valeurs
+  // de la page reçue, seulement là où MBN ne les a pas changés depuis
+  // l'arrivée sur la page. Rien n'est envoyé : c'est le geste de
+  // l'utilisateur qui envoie le formulaire. Bilan sur la grille
+  // (data-mbn-contexte, que montre la capture) : « retabli » (rien à
+  // reprendre), « maj-N » (N valeurs reprises), « garde-N » (N valeurs déjà
+  // changées par MBN, laissées), « sans-formulaire », « sans-adresse »,
+  // « echec ».
+  const depart = new WeakMap(); // formulaire ou champ caché → valeur à l'arrivée sur la page
+  for (const f of document.forms) {
+    depart.set(f, f.getAttribute('action'));
+    for (const c of f.querySelectorAll('input[type="hidden"]')) depart.set(c, c.value);
+  }
+  const cheminDe = (adresse) => { try { return new URL(adresse || '', location.href).pathname; } catch { return ''; } };
+  const signature = (f) => [f.getAttribute('id') || '', (f.getAttribute('method') || 'get').toLowerCase(), cheminDe(f.getAttribute('action'))].join('|');
+  const caches = (f) => [...f.querySelectorAll('input[type="hidden"][name]')];
+  // Champs cachés appariés : dans l'ordre si les deux formulaires ont les
+  // mêmes, sinon par nom quand il n'y en a qu'un de ce nom de chaque côté.
+  const apparier = (recu, ici) => {
+    const a = caches(recu);
+    const b = caches(ici);
+    if (a.length === b.length && a.every((c, i) => c.name === b[i].name)) return a.map((c, i) => [c, b[i]]);
+    const seul = (liste, nom) => { const l = liste.filter((c) => c.name === nom); return l.length === 1 ? l[0] : null; };
+    return a.map((c) => [c, seul(a, c.name) && seul(b, c.name)]).filter(([, cible]) => cible);
+  };
+  const reprendre = (page) => {
+    const bilan = { formulaires: 0, maj: 0, garde: 0 };
+    for (const recu of page.forms) {
+      if (!caches(recu).length) continue;
+      const classes = [...recu.classList];
+      const candidats = [...document.forms].filter((f) => signature(f) === signature(recu) &&
+        classes.every((k) => f.classList.contains(k)) && caches(recu).every((c) => caches(f).some((x) => x.name === c.name)));
+      if (candidats.length !== 1) continue;
+      const ici = candidats[0];
+      bilan.formulaires += 1;
+      const action = recu.getAttribute('action');
+      if (action !== null && ici.getAttribute('action') !== action) {
+        if (ici.getAttribute('action') === depart.get(ici)) { ici.setAttribute('action', action); depart.set(ici, action); bilan.maj += 1; } else bilan.garde += 1;
+      }
+      for (const [champ, cible] of apparier(recu, ici)) {
+        if (cible.value === champ.value) continue;
+        if (depart.has(cible) && cible.value === depart.get(cible)) { cible.value = champ.value; depart.set(cible, champ.value); bilan.maj += 1; } else bilan.garde += 1;
+      }
+    }
+    return bilan;
+  };
+  let lecturesFaites = 0; // pages de MBN lues depuis le dernier rétablissement
+  let attenteContexte = 0;
+  const lirePage = (adresse) => {
+    lecturesFaites += 1;
+    clearTimeout(attenteContexte);
+    return fetch(adresse, { credentials: 'include' }).finally(() => planifierContexte());
+  };
+  const adresseContexte = () => {
+    const onglet = document.querySelector('a.js-cdt-view-link.active[href]');
+    for (const adresse of [onglet && onglet.getAttribute('href'), location.href]) {
+      if (!adresse) continue;
+      try {
+        const u = new URL(adresse, location.href);
+        if (u.origin === location.origin && u.searchParams.get('PROC') === 'CDT_AFFICHAGE' && u.searchParams.get('ACTION') === 'AFFICHER') return u;
+      } catch { /* adresse illisible */ }
+    }
+    return null;
+  };
+  const retablirContexte = () => chacunSonTour(async () => {
+    if (!lecturesFaites) return;
+    lecturesFaites = 0;
+    const u = adresseContexte();
+    if (!u) { grille.dataset.mbnContexte = 'sans-adresse'; return; }
+    try {
+      // Jamais une copie gardée par le navigateur : c'est MBN qui doit servir l'écran.
+      const reponse = await fetch(u.href, { credentials: 'include', cache: 'no-store' });
+      if (!reponse.ok || new URL(reponse.url).origin !== location.origin) { grille.dataset.mbnContexte = 'echec'; return; }
+      const { formulaires, maj, garde } = reprendre(new DOMParser().parseFromString(await reponse.text(), 'text/html'));
+      grille.dataset.mbnContexte = !formulaires ? 'sans-formulaire'
+        : [maj && `maj-${maj}`, garde && `garde-${garde}`].filter(Boolean).join('-') || 'retabli';
+    } catch { grille.dataset.mbnContexte = 'echec'; }
+  });
+  // Rétabli quand les lectures cessent : les relectures par ressource suivent
+  // de près la première, un seul rétablissement suffit pour l'ensemble.
+  const planifierContexte = () => {
+    clearTimeout(attenteContexte);
+    attenteContexte = setTimeout(() => { if (lecturesFaites) retablirContexte(); }, 600);
+  };
+
   const jetons = (texte) => (String(texte || '').match(/[A-Z]@\d{1,9}/g) || []).sort().join(' ');
   // « seule » : la valeur de l'unique ressource demandée ; la page reçue doit
   // alors porter ce filtre-là dans ses propres liens, sinon elle est écartée.
@@ -93,7 +189,7 @@
     const connu = lus.get(u.href);
     if (connu && Date.now() - connu.quand < DUREE) return connu.promesse;
     const promesse = chacunSonTour(async () => {
-      const reponse = await fetch(u.href, { credentials: 'include' });
+      const reponse = await lirePage(u.href);
       if (!reponse.ok || new URL(reponse.url).origin !== location.origin) return null;
       const page = new DOMParser().parseFromString(await reponse.text(), 'text/html');
       if (seule) {
@@ -191,7 +287,7 @@
       }));
     }
     // Filtre d'origine rétabli, à son tour dans la file.
-    if (aLire.length) await chacunSonTour(() => fetch(base.href, { credentials: 'include' })).catch(() => {});
+    if (aLire.length) await chacunSonTour(() => lirePage(base.href)).catch(() => {});
     // La correspondance n'est retenue que si les couleurs sont prouvées
     // propres aux ressources : au moins deux ressources lues seules, sous des
     // couleurs toutes différentes, aucune déjà connue sous un autre nom, et
@@ -417,8 +513,9 @@
   let attente = 0;
   const planifier = () => { clearTimeout(attente); attente = setTimeout(() => etiqueter().catch(() => {}), 400); };
   new MutationObserver((mutations) => {
-    // Nos propres étiquettes ne relancent pas la lecture.
-    if (mutations.every((m) => m.target instanceof Element && m.target.closest('.mbn-resa-seance, .scheduler__card-body'))) return;
+    // Nos propres étiquettes ne relancent pas la lecture, ni le volet d'aperçu
+    // (une lecture y remplacerait le contexte de MBN pendant qu'on s'en sert).
+    if (mutations.every((m) => m.target instanceof Element && m.target.closest('.mbn-resa-seance, .scheduler__card-body, .window'))) return;
     planifier();
   }).observe(grille, { childList: true, subtree: true });
   new MutationObserver(planifier).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });

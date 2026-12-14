@@ -47,6 +47,30 @@ globalThis.__mbnCapture = function () {
     return MOTS.has(t.toLowerCase()) ? ` "${t}"` : ` txt:${t.length}`;
   };
 
+  const formeAdresse = (adresse) => {
+    const brut = (adresse || '').trim();
+    let forme = `txt:${brut.length}`;
+    if (/^javascript:/i.test(brut)) forme = 'javascript:';
+    else if (brut.startsWith('#')) forme = 'ancre';
+    else if (/^(mailto|tel):/i.test(brut)) forme = brut.split(':')[0].toLowerCase() + ':';
+    else {
+      try {
+        const u = new URL(brut, location.href);
+        forme = (u.origin === location.origin ? 'même-site' : u.hostname.endsWith('.monbureaunumerique.fr') ? 'autre-mbn' : 'externe') +
+          `/${u.pathname.split('/').filter(Boolean).length}` + (u.pathname === location.pathname ? '(même page)' : '');
+        const service = /\/([A-Za-z_]{2,40})\.do$/.exec(u.pathname);
+        if (service) forme += `(${service[1]})`;
+        const parametres = [...u.searchParams].slice(0, 12).map(([cle, valeur]) => {
+          const visible = /^(PROC|ACTION|TYPE|MODE|FORMAT|VIEW)$/i.test(cle) && /^[A-Za-z_]{2,30}$/.test(valeur);
+          const gabarit = /^[\d/\-:. T+Z]{1,30}$/.test(valeur) && /\d/.test(valeur);
+          return `${masquer(cle).slice(0, 24)}=${visible ? valeur : gabarit ? valeur.replace(/\d/g, '9') : `txt:${valeur.length}`}`;
+        });
+        if (parametres.length) forme += '?' + parametres.join('&');
+      } catch { /* pas une adresse */ }
+    }
+    return forme;
+  };
+
   const attributs = (el) => {
     let s = '';
     for (const a of ATTRIBUTS) {
@@ -120,28 +144,11 @@ globalThis.__mbnCapture = function () {
     // Liens : forme de l'adresse seulement (hébergement, profondeur, page de
     // service, nom des paramètres). Une valeur faite de chiffres et de
     // séparateurs (date, heure, numéro) est montrée par son gabarit « 99/99/9999 ».
-    if (el.tagName === 'A' && el.hasAttribute('href')) {
-      const brut = (el.getAttribute('href') || '').trim();
-      let forme = `txt:${brut.length}`;
-      if (/^javascript:/i.test(brut)) forme = 'javascript:';
-      else if (brut.startsWith('#')) forme = 'ancre';
-      else if (/^(mailto|tel):/i.test(brut)) forme = brut.split(':')[0].toLowerCase() + ':';
-      else {
-        try {
-          const u = new URL(brut, location.href);
-          forme = (u.origin === location.origin ? 'même-site' : u.hostname.endsWith('.monbureaunumerique.fr') ? 'autre-mbn' : 'externe') +
-            `/${u.pathname.split('/').filter(Boolean).length}` + (u.pathname === location.pathname ? '(même page)' : '');
-          const service = /\/([A-Za-z_]{2,40})\.do$/.exec(u.pathname);
-          if (service) forme += `(${service[1]})`;
-          const parametres = [...u.searchParams].slice(0, 12).map(([cle, valeur]) => {
-            const visible = /^(PROC|ACTION|TYPE|MODE|FORMAT|VIEW)$/i.test(cle) && /^[A-Za-z_]{2,30}$/.test(valeur);
-            const gabarit = /^[\d/\-:. T+Z]{1,30}$/.test(valeur) && /\d/.test(valeur);
-            return `${masquer(cle).slice(0, 24)}=${visible ? valeur : gabarit ? valeur.replace(/\d/g, '9') : `txt:${valeur.length}`}`;
-          });
-          if (parametres.length) forme += '?' + parametres.join('&');
-        } catch { /* pas une adresse */ }
-      }
-      s += ` lien[${forme}]`;
+    // Un formulaire est décrit de même : méthode et forme de son adresse d'envoi.
+    if (el.tagName === 'A' && el.hasAttribute('href')) s += ` lien[${formeAdresse(el.getAttribute('href'))}]`;
+    if (el.tagName === 'FORM') {
+      const methode = (el.getAttribute('method') || 'get').toLowerCase().replace(/[^a-z]/g, '').slice(0, 10);
+      s += ` formulaire[${methode} ${el.hasAttribute('action') ? formeAdresse(el.getAttribute('action')) : 'sans adresse'}]`;
     }
     const style = el.getAttribute('style');
     if (style) {
@@ -205,7 +212,16 @@ globalThis.__mbnCapture = function () {
     const retrait = '  '.repeat(profondeur);
 
     if (cs.display === 'none') {
-      lignes.push(`${retrait}${nom(el)} (caché)`);
+      // Caché, mais les champs d'un formulaire portent le contexte que MBN
+      // attend à l'envoi : leurs attributs utiles sont donnés en gabarit, y
+      // compris ceux des champs d'un bloc caché du formulaire.
+      const champ = /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(el.tagName);
+      lignes.push(`${retrait}${nom(el)} (caché)${champ || el.tagName === 'FORM' ? attributs(el) : ''}`);
+      if (!champ && el.closest('form')) {
+        for (const c of [...el.querySelectorAll('input, select, textarea, button')].slice(0, 20)) {
+          lignes.push(`${retrait}  ${nom(c)} (caché)${attributs(c)}`);
+        }
+      }
       return;
     }
     lignes.push(retrait + nom(el) + attributs(el) + boite + styles(el, cs) + texte(el));

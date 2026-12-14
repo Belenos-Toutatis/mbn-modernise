@@ -166,6 +166,24 @@ d'établissement ou de classe réelle, ni une capture.
   seule ressource n'est acceptée que si ses propres liens de navigation
   portent ce filtre-là ; sinon elle est écartée et aucun nom n'est donné.
   Quand les noms manquent, l'infobulle se termine par un diagnostic chiffré.
+  Contexte de MBN (signalé le 2026-12-14) : la session ne garde que le
+  contexte du dernier écran servi, et lire un planning remplace celui du
+  cahier de textes ; un formulaire de la page (choix du cahier, envoyé en
+  POST) reçoit alors « Erreur de contexte », alors que les liens refont leur
+  contexte. Toute lecture en arrière-plan passe donc par `lirePage`, et la
+  file se termine par `retablirContexte` : l'écran affiché est redemandé
+  (onglet de vue actif `a.js-cdt-view-link.active`, à défaut l'adresse de la
+  page, toujours `PROC=CDT_AFFICHAGE&ACTION=AFFICHER`, jamais depuis le cache
+  du navigateur). Redemander l'écran n'a pas suffi : le contexte porte sans
+  doute un code propre à chaque page servie. Les champs cachés et l'adresse
+  d'envoi des formulaires de la page prennent donc les valeurs de la page
+  reçue (`reprendre`), seulement là où MBN ne les a pas changés depuis
+  l'arrivée sur la page ; rien n'est envoyé. Bilan sur la grille,
+  `data-mbn-contexte` = `retabli` (rien à reprendre), `maj-N`, `garde-N`
+  (valeurs changées par MBN, laissées), `sans-formulaire`, `sans-adresse`
+  ou `echec`. Les changements dans le volet d'aperçu (`.window`) ne relancent
+  pas de lecture. Tout nouveau script qui lit des pages de MBN en
+  arrière-plan doit rétablir de même le contexte de l'écran affiché.
   Chaque séance de la vue semaine porte `data-start-date` et `data-end-date`
   (millisecondes) : c'est la source de ses horaires, les lignes de grille ne
   servant plus que de repli. L'aperçu ouvert par un clic est
@@ -249,6 +267,10 @@ d'établissement ou de classe réelle, ni une capture.
   `data-…` ou `on…`, le nom de ces attributs et le gabarit de leur valeur
   (`attributs[value=A@999]` : lettres → a ou A, chiffres → 9), jamais la
   valeur ; seule une couleur `#rrggbb` est montrée telle quelle.
+- Un formulaire est décrit par sa méthode et la forme de son adresse d'envoi
+  (`formulaire[post même-site/1(sg)]`). Ses champs sont décrits même cachés
+  (`input (caché) type=hidden attributs[name=… value=…]`, en gabarit) : c'est
+  là que MBN met le contexte qu'il attend à l'envoi.
 - `mise-a-jour.js` écrit dans le dossier de l'extension : il doit toujours
   vérifier que le dossier choisi et l'archive contiennent bien cette extension
   (même `name` dans `manifest.json`), ne rien supprimer, et écrire
